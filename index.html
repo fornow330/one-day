@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<!--
+  一天 · 早上六个选择，然后开始
+  Copyright (C) 2026 fornow330
+  SPDX-License-Identifier: GPL-3.0-or-later
+  本文件即完整源码：单文件、零依赖、无构建。可自由学习、修改、再分发；
+  再分发衍生作品时须同样以 GPL-3.0 开放源码并保留本声明。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0908">
+<meta name="color-scheme" content="dark">
+<title>一天 · 早上六个选择，然后开始</title>
+<style>
+  :root{
+    --bg:#0a0908;
+    --line:rgba(232,176,75,.16);
+    --line-soft:rgba(255,255,255,.07);
+    --text:#f2ece1;
+    --dim:#9a9186;
+    --amber:#e8b04b;
+    --red:#d9603b;
+    --serif:"Songti SC","Noto Serif SC",Georgia,"Times New Roman",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC","Helvetica Neue",sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,"SF Mono",monospace;
+    --gap-s:clamp(5px,1.1vh,10px);
+    --gap-m:clamp(8px,1.8vh,16px);
+    --gap-l:clamp(12px,2.6vh,24px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  button{touch-action:manipulation}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#0a0908}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{
+    background:
+      radial-gradient(900px 520px at 50% -10%, rgba(232,176,75,.10), transparent 65%),
+      radial-gradient(700px 400px at 100% 100%, rgba(217,96,59,.06), transparent 60%),
+      var(--bg);
+    color:var(--text);font-family:var(--sans);font-weight:400;line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:680px;height:100%;height:100dvh;margin:0 auto;
+    padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+  .mute{
+    position:absolute;top:calc(12px + env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:9;
+    width:30px;height:30px;border-radius:50%;border:1px solid var(--line-soft);
+    background:rgba(10,9,8,.7);color:var(--dim);font-size:13px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);
+  }
+  .mute span{line-height:1}
+  .screen{display:none}
+  .screen.on{
+    display:block;height:100%;height:100dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
+    animation:fade .4s ease both;
+    padding:clamp(12px,2.6vh,22px) 0 clamp(14px,2.6vh,26px);
+  }
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* ===== 开场 ===== */
+  .kicker{font-family:var(--mono);font-size:10px;letter-spacing:.22em;color:var(--amber);text-transform:uppercase;opacity:.9}
+  h1.title{font-family:var(--serif);font-weight:900;font-size:clamp(38px,min(12.4vw,8.6vh),62px);line-height:1.02;margin:clamp(6px,1.2vh,12px) 0 4px;letter-spacing:.02em}
+  h1.title em{font-style:normal;color:var(--amber)}
+  .sub{color:var(--dim);font-size:clamp(12.5px,3.4vw,14px);margin:0 0 var(--gap-m);line-height:1.6}
+  .rule{height:1px;background:linear-gradient(90deg,var(--amber),rgba(232,176,75,0));margin:var(--gap-m) 0}
+  .brief{font-size:clamp(12.5px,3.5vw,13.8px);color:#cfc6b8;margin:0 0 6px;line-height:1.65}
+  .brief b{color:var(--text);font-weight:500;border-bottom:1px solid var(--line)}
+  .flow{display:flex;gap:7px;margin:var(--gap-m) 0}
+  .flow div{flex:1 1 0;min-width:0;border:1px solid var(--line-soft);border-radius:11px;padding:8px 9px;background:rgba(255,255,255,.02)}
+  .flow span.k{display:block;font-family:var(--mono);font-size:9px;color:var(--amber);letter-spacing:.1em;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .flow span.v{display:block;font-size:11.5px;color:#cfc6b8;line-height:1.4}
+
+  .diffrow{display:flex;gap:7px;margin:0 0 var(--gap-m)}
+  .diff{
+    flex:1 1 0;min-width:0;text-align:left;cursor:pointer;
+    border:1px solid var(--line-soft);border-radius:11px;padding:8px 10px;
+    background:rgba(255,255,255,.02);color:var(--text);font-family:var(--sans);
+    transition:border-color .15s ease,background .15s ease;
+  }
+  .diff .dn{display:block;font-size:12.5px;font-weight:500;line-height:1.4}
+  .diff .dd{display:block;font-family:var(--mono);font-size:9.5px;color:var(--dim);line-height:1.4;margin-top:2px}
+  .diff.on{border-color:rgba(232,176,75,.55);background:rgba(232,176,75,.09)}
+  .diff.on .dn{color:var(--amber)}
+
+  .hist{margin:0 0 var(--gap-m);border-top:1px solid rgba(255,255,255,.05);padding-top:9px}
+  .hist .hh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+  .hist .hh span.a{font-size:11.5px;color:var(--dim)}
+  .hist .hh span.b{font-family:var(--mono);font-size:10px;color:var(--amber)}
+  .hist ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+  .hist li{display:flex;gap:8px;font-size:11.5px;color:#a8a094;min-width:0;align-items:baseline;line-height:1.5}
+  .hist li span.g{flex:0 0 auto;font-family:var(--mono);color:var(--amber);width:22px}
+  .hist li span.d{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:#6f6a60;width:34px}
+  .hist li span.t{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hist li span.s{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:#8e8578}
+
+  /* ===== 按钮 ===== */
+  .btn{
+    display:block;width:100%;border:0;border-radius:13px;padding:clamp(12px,1.9vh,16px) 18px;
+    font-family:var(--sans);font-size:15px;font-weight:500;color:#191308;cursor:pointer;text-align:center;
+    background:linear-gradient(180deg,#f0c469,#dda23c);
+    box-shadow:0 8px 26px -14px rgba(232,176,75,.8);
+    transition:transform .12s ease, filter .12s ease;
+  }
+  .btn:active{transform:scale(.985);filter:brightness(.96)}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line-soft);box-shadow:none;font-weight:400;font-size:13.5px;padding:11px 18px}
+  .btn.ghost:active{background:rgba(255,255,255,.04)}
+  .btn[disabled]{opacity:.35;pointer-events:none}
+
+  /* ===== 六个选择 ===== */
+  .setup-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-right:38px}
+  .dots{display:flex;gap:5px}
+  .dots i{display:block;width:14px;height:3px;border-radius:2px;background:rgba(255,255,255,.12)}
+  .dots i.done{background:var(--amber)}
+  .dots i.cur{background:rgba(232,176,75,.55)}
+  .step-no{font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.12em}
+  .head-l{display:flex;align-items:center;gap:6px;min-width:0}
+  .back{border:0;background:none;color:var(--dim);font-size:18px;line-height:1;padding:0 2px 2px;cursor:pointer}
+  .back:active{color:var(--amber)}
+  h2.q{font-family:var(--serif);font-weight:700;font-size:clamp(20px,5.6vw,27px);line-height:1.3;margin:clamp(8px,1.8vh,16px) 0 5px;letter-spacing:.01em}
+  .hint{color:var(--dim);font-size:12px;margin:0 0 var(--gap-m);line-height:1.55}
+  .opts{display:flex;flex-direction:column;gap:7px}
+  .opt{
+    position:relative;display:block;width:100%;text-align:left;cursor:pointer;
+    border:1px solid var(--line-soft);border-radius:12px;
+    background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+    padding:clamp(9px,1.5vh,13px) 13px;color:var(--text);font-family:var(--sans);
+    transition:border-color .15s ease, background .15s ease, transform .12s ease, opacity .2s ease;
+  }
+  .opt:active{transform:scale(.993)}
+  @media (hover:hover){.opt:hover{border-color:rgba(232,176,75,.4);background:rgba(232,176,75,.06)}}
+  .opt.chosen{border-color:var(--amber);background:rgba(232,176,75,.09)}
+  .opts.locked .opt{opacity:.4}
+  .opts.collapsed{display:none}
+  .opts.locked .opt.chosen{opacity:1}
+  .opt .row{display:flex;align-items:flex-start;gap:10px}
+  .opt .num{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:var(--amber);padding-top:4px;letter-spacing:.06em;opacity:.8}
+  .opt .body{flex:1 1 auto;min-width:0}
+  .opt .lb{display:block;font-size:clamp(13.8px,3.9vw,15px);font-weight:500;line-height:1.5}
+  .opt .ds{display:block;font-size:11.8px;color:var(--dim);margin-top:3px;line-height:1.5}
+  .opt.sel{border-color:var(--amber);background:rgba(232,176,75,.1)}
+  .opt .tick{position:absolute;top:50%;right:12px;transform:translateY(-50%);width:17px;height:17px;border-radius:5px;border:1px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:10px;color:#191308}
+  .opt.sel .tick{background:var(--amber);border-color:var(--amber)}
+  .opt:has(.tick) .body{padding-right:24px}
+  .opts.dense{gap:4px}
+  .opts.dense .opt{padding:6px 11px;border-radius:11px}
+  .opts.dense .opt .lb{font-size:13.2px;line-height:1.45}
+  .opts.dense .opt .ds{font-size:11.2px;margin-top:2px;line-height:1.45}
+  .opts.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .opts.grid2 .opt{display:flex;align-items:center;min-height:42px;min-width:0;padding:7px 10px;border-radius:10px}
+  .opts.grid2 .opt .row{gap:5px;align-items:center;flex:1 1 auto;min-width:0;overflow:hidden}
+  .opts.grid2 .opt .num{font-size:9px;padding-top:0;opacity:.55}
+  .opts.grid2 .opt .lb{font-size:12.3px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .opts.grid2 .opt .tick{top:50%;right:8px;transform:translateY(-50%);width:15px;height:15px;border-radius:4px;font-size:9px}
+  .opts.grid2 .opt .body{padding-right:20px}
+  .setup-foot{margin-top:var(--gap-m)}
+
+  /* ===== HUD ===== */
+  .screen.on#screen-day{padding-top:0}
+  .hud{position:sticky;top:0;z-index:5;background:rgba(10,9,8,.94);backdrop-filter:blur(12px);
+    margin:0 -16px 10px;padding:10px 16px 9px;border-bottom:1px solid rgba(255,255,255,.05)}
+  .hud{margin-left:calc(-1 * max(16px, env(safe-area-inset-left)));
+       margin-right:calc(-1 * max(16px, env(safe-area-inset-right)));
+       padding-left:max(16px, env(safe-area-inset-left));
+       padding-right:max(16px, env(safe-area-inset-right))}
+  .hud-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:7px;padding-right:36px}
+  .clock{font-family:var(--mono);font-size:12px;color:var(--amber);letter-spacing:.1em}
+  .rnd{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.1em}
+  .bars{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:8px}
+  .bar{min-width:0}
+  .bar .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+  .bar span.n{font-size:10.5px;color:var(--dim)}
+  .bar span.v{font-family:var(--mono);font-size:10.5px;color:#cfc6b8}
+  .track{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.09);overflow:hidden}
+  .fill{display:block;height:100%;border-radius:2px;transition:width .45s cubic-bezier(.4,0,.2,1)}
+  .fill.energy{background:linear-gradient(90deg,#7fb069,#a8cf8b)}
+  .fill.focus{background:linear-gradient(90deg,#6c9bd1,#9dc0e6)}
+  .fill.faith{background:linear-gradient(90deg,#e8b04b,#f4d08a)}
+  .fill.know{background:linear-gradient(90deg,#4f9c86,#8fd3bd)}
+  .knowrow{margin:0 0 8px}
+  .knowrow .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+  .knowrow span.n{font-size:10.5px;color:var(--dim)}
+  .knowrow span.v{font-family:var(--mono);font-size:10.5px;color:#cfe8df}
+  .bossbar .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+  .bossbar .name{font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:72%}
+  .bossbar .hp{font-family:var(--mono);font-size:10.5px;color:var(--red)}
+  .fill.boss{background:linear-gradient(90deg,#8f3320,#d9603b)}
+  .buffs{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:7px}
+  .buffs:empty{display:none}
+  .buff{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;padding:2px 8px;border-radius:20px;display:none;flex:0 0 auto;white-space:nowrap;line-height:1.5}
+  .buff.on{display:block}
+  .buff.flow{color:#9dc0e6;border:1px solid rgba(108,155,209,.45);background:rgba(108,155,209,.1)}
+  .buff.combo{color:var(--amber);border:1px solid rgba(232,176,75,.45);background:rgba(232,176,75,.1)}
+  .buff.tired{color:#e08a6b;border:1px solid rgba(217,96,59,.4);background:rgba(217,96,59,.08)}
+  .buff.crash{color:#f0a58c;border:1px solid rgba(217,96,59,.55);background:rgba(217,96,59,.16)}
+  .buff.noise{color:#b8a2d1;border:1px solid rgba(150,120,190,.45);background:rgba(150,120,190,.1)}
+  .buff.union{color:#8fd3bd;border:1px solid rgba(79,156,134,.5);background:rgba(79,156,134,.12)}
+  .buff.split{color:#e0a2a0;border:1px solid rgba(190,90,90,.45);background:rgba(190,90,90,.1)}
+  .buff.clear{color:var(--amber);border:1px solid rgba(232,176,75,.5);background:rgba(232,176,75,.12)}
+  .scene-tag.crisis{color:#e07a56}
+
+  /* ===== 事件卡 ===== */
+  .scene-tag{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--amber);opacity:.85;margin-bottom:5px}
+  .scene{font-family:var(--serif);font-size:clamp(15.5px,4.3vw,18.5px);line-height:1.7;margin:0 0 clamp(10px,1.8vh,18px);color:#eae2d4}
+  .scene b{color:var(--amber);font-weight:600}
+  .res{border-left:2px solid var(--amber);padding:1px 0 1px 12px;margin:0 0 12px;font-size:13px;color:#cfc6b8;line-height:1.7;animation:fade .3s ease both}
+  .delta{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+  .chip{font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:20px;border:1px solid var(--line-soft);color:var(--dim)}
+  .chip.up{color:#a8cf8b;border-color:rgba(127,176,105,.35)}
+  .chip.dn{color:#e08a6b;border-color:rgba(217,96,59,.35)}
+  .chip.tag{color:var(--amber);border-color:rgba(232,176,75,.4);background:rgba(232,176,75,.07)}
+
+  /* ===== 杠杆清单 ===== */
+  .quests{margin:var(--gap-m) 0 0;border-top:1px solid rgba(255,255,255,.05);padding-top:9px}
+  .quests .qh{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--dim);margin-bottom:5px}
+  .quests ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+  .quests li{display:flex;align-items:flex-start;gap:7px;font-size:11.8px;color:#b8b0a3;line-height:1.5}
+  .quests li span.box{flex:0 0 auto;width:12px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.18);margin-top:4px;display:flex;align-items:center;justify-content:center;font-size:8px;color:#191308}
+  .quests li span.tx{flex:1 1 auto}
+  .quests li.done{color:#6f6a60;text-decoration:line-through}
+  .quests li.done span.box{background:var(--amber);border-color:var(--amber)}
+
+  /* ===== 结算 ===== */
+  .grade-row{display:flex;align-items:flex-end;gap:14px;margin:4px 0 2px}
+  .grade{font-family:var(--serif);font-size:clamp(56px,min(17vw,10.5vh),80px);line-height:.9;font-weight:900;color:var(--amber);letter-spacing:-.02em}
+  .grade-sub{padding-bottom:4px;min-width:0}
+  .grade-sub span.t1{display:block;font-family:var(--serif);font-size:clamp(17px,4.6vw,20px);font-weight:700;line-height:1.3}
+  .grade-sub span.t2{display:block;font-size:11.5px;color:var(--dim);font-family:var(--mono);letter-spacing:.08em;margin-top:2px}
+  .grade-sub span.t3{display:block;font-size:11px;color:#8fd3bd;margin-top:3px;line-height:1.4}
+  .verdict{font-size:clamp(13px,3.6vw,14.5px);line-height:1.7;color:#ded5c6;margin:12px 0}
+  .verdict b{color:var(--amber);font-weight:600}
+  .notes{margin:0 0 12px;display:flex;flex-direction:column;gap:4px}
+  .note{display:flex;gap:8px;font-size:12px;color:#b8b0a3;line-height:1.6}
+  .note span.k{flex:0 0 auto;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--dim);padding-top:2px;width:50px}
+  .note span.v{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .note span.v b{color:#e6ddcd;font-weight:400}
+  .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 12px}
+  .stat{border:1px solid var(--line-soft);border-radius:11px;padding:8px 10px;background:rgba(255,255,255,.02);min-width:0}
+  .stat span.k{display:block;font-size:10px;color:var(--dim);margin-bottom:2px}
+  .stat span.v{display:block;font-family:var(--mono);font-size:17px;color:var(--text);line-height:1.3}
+  .stat span.v small{font-size:10px;color:var(--dim)}
+  .pact{border:1px solid rgba(232,176,75,.28);border-radius:13px;padding:12px;background:linear-gradient(180deg,rgba(232,176,75,.07),rgba(232,176,75,.02));margin:0 0 12px}
+  .pact .ph{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--amber);margin-bottom:6px}
+  .pact p{margin:0 0 5px;font-size:clamp(12.5px,3.5vw,13.5px);line-height:1.65;color:#e6ddcd}
+  .pact p:last-child{margin-bottom:0}
+  .pact b{color:var(--amber)}
+  .acts{display:flex;flex-direction:column;gap:8px}
+  .quote{font-family:var(--serif);font-size:12px;color:#8e8578;line-height:1.7;margin:14px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.05)}
+  .toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,16px);background:rgba(232,176,75,.95);color:#191308;font-size:12.5px;font-weight:500;padding:9px 16px;border-radius:30px;opacity:0;pointer-events:none;transition:opacity .25s ease, transform .25s ease;z-index:20;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .foot-note{font-family:var(--mono);font-size:10px;color:#5f5a52;letter-spacing:.1em;margin:12px 0 0;text-align:center}
+  .foot-note a{color:#7d766b;text-decoration:none;border-bottom:1px dotted rgba(125,118,107,.5);white-space:nowrap}
+  @media (max-width:360px){
+    .flow span.v{font-size:10.5px}
+  }
+  @media (min-height:820px){
+    .screen.on:not(#screen-day){display:flex;flex-direction:column}
+    .screen.on:not(#screen-day)::before,
+    .screen.on:not(#screen-day)::after{content:"";flex:0 0 auto;margin:auto}
+  }
+  @media (max-width:640px){
+    .hud{backdrop-filter:none;background:rgba(10,9,8,.97)}
+    .mute{backdrop-filter:none;background:rgba(10,9,8,.9)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .screen.on{animation:none}
+    .fill{transition:none}
+    .opt,.btn,.diff{transition:none}
+  }
+  @media (max-height:720px){
+    .verdict{margin:8px 0;font-size:13px;line-height:1.6}
+    .notes{gap:2px;margin-bottom:8px}
+    .note{font-size:11.5px}
+    .stats{margin-bottom:8px}
+    .stat{padding:6px 9px}
+    .stat span.v{font-size:15px}
+    .pact{padding:9px;margin-bottom:8px}
+    .pact p{font-size:12px;line-height:1.55;margin-bottom:4px}
+  }
+  @media (max-height:640px){
+    .screen.on{padding-top:10px;padding-bottom:12px}
+    h1.title{font-size:clamp(32px,min(11vw,7.4vh),48px)}
+    .sub{margin-bottom:8px}
+    .brief{font-size:12.2px;margin-bottom:4px}
+    .opt{padding:7px 12px}
+    .opts.grid2 .opt{min-height:34px;padding:4px 9px}
+    .opts.grid2 .opt .lb{font-size:11.2px}
+    .opts.grid2 .opt .num{font-size:8px}
+    .opts.grid2{gap:5px}
+    .opt .lb{font-size:13.5px}
+    .opt .ds{font-size:11px;margin-top:2px}
+    h2.q{font-size:19px;margin:6px 0 3px}
+    .hint{font-size:11.5px;margin-bottom:8px}
+    .scene{font-size:15px;margin-bottom:8px}
+    .grade{font-size:48px}
+    .verdict{margin:8px 0;font-size:12.5px}
+    .notes{margin-bottom:8px}
+    .stats{margin-bottom:8px}
+    .stat{padding:6px 9px}
+    .pact{padding:9px;margin-bottom:8px}
+    .pact p{font-size:12px;margin-bottom:3px}
+    .quote{display:none}
+  }
+</style>
+</head>
+<body>
+<button class="mute" id="muteBtn" aria-label="声音开关"><span id="muteIcon">🔊</span></button>
+<div class="wrap">
+
+  <!-- ===== 开场 ===== -->
+  <section class="screen on" id="screen-intro">
+    <div class="kicker">one day · 早上六个选择</div>
+    <h1 class="title">一<em>天</em></h1>
+    <p class="sub">你用一天改变人生，靠的不是意志力，是设计。<br>现在，先替今天的自己做六个选择。</p>
+
+    <div class="rule"></div>
+
+    <p class="brief">这不是打卡工具，是一场 <b>十分钟的游戏</b>。定下身份、恐惧、目标、BOSS 和三个杠杆，然后一回合过完这一天。</p>
+    <p class="brief">精力会耗光，专注每回合都在漏，走神会累积杂念，还会随时被突发事打断。<b>蛮干一定撑不到晚上。</b><br>还有一条「知行合一」：只学不做会掉，做了它会涨——它决定你今天打得动多少。</p>
+
+    <div class="flow">
+      <div><span class="k">01—06</span><span class="v">早上：六个选择</span></div>
+      <div><span class="k">07:20—22:40</span><span class="v">白天：十五个回合</span></div>
+      <div><span class="k">结算</span><span class="v">今天你赢了多少</span></div>
+    </div>
+
+    <div class="hist" id="histBox" style="display:none">
+      <div class="hh"><span class="a">你之前的日子</span><span class="b" id="histDays">第 1 天</span></div>
+      <ul id="histList"></ul>
+    </div>
+
+    <div class="diffrow" id="diffRow">
+      <button class="diff on" data-d="normal">
+        <span class="dn">日常</span><span class="dd">精力 60 · 专注每回合 −5</span>
+      </button>
+      <button class="diff" data-d="hard">
+        <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −6 · BOSS 105</span>
+      </button>
+    </div>
+
+    <button class="btn" id="startBtn">开始这一天</button>
+    <p class="foot-note">灵感来自「人生即游戏」与「知行合一」 · <a href="https://github.com/fornow330/one-day" target="_blank" rel="noopener">GPL-3.0</a></p>
+  </section>
+
+  <!-- ===== 六个选择 ===== -->
+  <section class="screen" id="screen-setup">
+    <div class="setup-head">
+      <span class="head-l"><button class="back" id="backBtn" aria-label="上一步" style="display:none">‹</button><span class="step-no" id="stepNo">01 / 06</span></span>
+      <div class="dots" id="dots"></div>
+    </div>
+    <h2 class="q" id="qTitle"></h2>
+    <p class="hint" id="qHint"></p>
+    <div class="opts" id="opts" role="group" aria-labelledby="qTitle"></div>
+    <div class="setup-foot" id="setupFoot"></div>
+  </section>
+
+  <!-- ===== 白天 ===== -->
+  <section class="screen" id="screen-day">
+    <div class="hud">
+      <div class="hud-top">
+        <span class="clock" id="hudClock">07:20</span>
+        <span class="rnd" id="hudRound">回合 1 / 14</span>
+      </div>
+      <div class="bars">
+        <div class="bar">
+          <div class="top"><span class="n">精力</span><span class="v" id="vEnergy">70</span></div>
+          <span class="track"><span class="fill energy" id="bEnergy" style="width:70%"></span></span>
+        </div>
+        <div class="bar">
+          <div class="top"><span class="n">专注</span><span class="v" id="vFocus">50</span></div>
+          <span class="track"><span class="fill focus" id="bFocus" style="width:50%"></span></span>
+        </div>
+        <div class="bar">
+          <div class="top"><span class="n">信念</span><span class="v" id="vFaith">40</span></div>
+          <span class="track"><span class="fill faith" id="bFaith" style="width:40%"></span></span>
+        </div>
+      </div>
+      <div class="knowrow">
+        <div class="top"><span class="n">知行合一</span><span class="v" id="vKnow">42%</span></div>
+        <span class="track"><span class="fill know" id="bKnow" style="width:42%"></span></span>
+      </div>
+      <div class="bossbar">
+        <div class="top"><span class="name" id="hudBoss">BOSS</span><span class="hp" id="hudHP">100 / 100</span></div>
+        <span class="track"><span class="fill boss" id="bBoss" style="width:100%"></span></span>
+      </div>
+      <div class="buffs">
+        <span class="buff flow" id="buffFlow">心流</span>
+        <span class="buff combo" id="buffCombo">连击 ×2</span>
+        <span class="buff tired" id="buffTired">透支</span>
+        <span class="buff crash" id="buffCrash">宕机 · 下回合减半</span>
+        <span class="buff noise" id="buffNoise">杂念 ×1</span>
+        <span class="buff union" id="buffUnion">知行合一</span>
+        <span class="buff split" id="buffSplit">知行分裂</span>
+        <span class="buff clear" id="buffClear">已通关</span>
+      </div>
+    </div>
+
+    <div class="scene-tag" id="sceneTag">07:20 · 出门前</div>
+    <p class="scene" id="sceneText"></p>
+    <div class="opts" id="dayOpts" role="group" aria-label="今天的选择"></div>
+    <div id="resZone"></div>
+
+    <div class="quests">
+      <div class="qh">今日杠杆 · 0 / 3</div>
+      <ul id="questList"></ul>
+    </div>
+  </section>
+
+  <!-- ===== 结算 ===== -->
+  <section class="screen" id="screen-result">
+    <div class="kicker" id="resKicker">结算 · 今天结束</div>
+    <div class="grade-row">
+      <div class="grade" id="resGrade">B</div>
+      <div class="grade-sub">
+        <span class="t1" id="resTitle">专注的手艺人</span>
+        <span class="t2" id="resScore">得分 63 / 100</span>
+        <span class="t3" id="resKnow">知行 —</span>
+      </div>
+    </div>
+    <p class="verdict" id="resVerdict"></p>
+    <div class="notes">
+      <div class="note"><span class="k">最佳一步</span><span class="v" id="resBest">—</span></div>
+      <div class="note"><span class="k">最贵让步</span><span class="v" id="resWorst">—</span></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="k">BOSS 进度</span><span class="v" id="sBoss">0<small>%</small></span></div>
+      <div class="stat"><span class="k">杠杆完成</span><span class="v" id="sQuest">0<small>/3</small></span></div>
+      <div class="stat"><span class="k">最高连击</span><span class="v" id="sCombo">0<small>连</small></span></div>
+    </div>
+    <div class="pact">
+      <div class="ph">明日契约</div>
+      <p>明天我只做一件事：<b id="pFirst">—</b></p>
+      <p>我不想变成：<b id="pAnti">—</b></p>
+      <p id="pQuest">—</p>
+    </div>
+    <div class="acts">
+      <button class="btn" id="againBtn">再过一天（保留早上六个选择）</button>
+      <button class="btn ghost" id="resetBtn">重新做早上的六个选择</button>
+    </div>
+    <p class="quote" id="resQuote"></p>
+  </section>
+
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ================= 数据 ================= */
+var QUESTS = [
+  {id:'hard',     t:'90 分钟不碰手机'},
+  {id:'first',    t:'先做最难的那一件'},
+  {id:'msg',      t:'说清我在做什么'},
+  {id:'walk',     t:'出门走 20 分钟'},
+  {id:'write',    t:'写 200 字复盘'},
+  {id:'prep',     t:'摆好明天起跑姿势'},
+  {id:'noscreen', t:'睡前不刷手机'},
+  {id:'no',       t:'拒绝不该我的事'},
+  {id:'deep',     t:'25 分钟深度投入'},
+  {id:'ship',     t:'把半成品发出去'},
+  {id:'tidy',     t:'清空一次桌面'},
+  {id:'water',    t:'好好吃饭、喝够水'},
+  {id:'ask',      t:'问一个笨问题'},
+  {id:'read',     t:'读 10 页书'},
+  {id:'act',      t:'不等状态先动手'},
+  {id:'body',     t:'先让身体动起来'},
+  {id:'doit',     t:'先做三分钟再说'}
+];
+
+var IDENTITIES = [
+  {id:'maker', name:'手艺人', desc:'靠作品说话。今天只认「做出来了没有」。', bonus:{focus:8}, title:'专注的手艺人',
+   passive:'flow', passiveText:'心流时伤害 +35%，比一般人更狠'},
+  {id:'operator', name:'经营者', desc:'靠系统和关系说话。今天只认「推进了一格没有」。', bonus:{faith:8}, title:'冷静的经营者',
+   passive:'faith', passiveText:'所有「信念 +」收益 ×1.5'},
+  {id:'monk', name:'修行者', desc:'靠身体和专注说话。今天只认「稳住没有」。', bonus:{energy:10}, title:'稳定的修行者',
+   passive:'save', passiveText:'精力消耗 −15%'},
+  {id:'learner', name:'学徒', desc:'靠学得快说话。今天只认「今天会不会了」。', bonus:{focus:4,energy:4}, title:'上瘾的学徒',
+   passive:'learn', passiveText:'每次「专注 +」额外再 +4'},
+  {id:'closer', name:'收尾人', desc:'靠断点说话。今天只认「有没有收掉一件事」。', bonus:{faith:4}, title:'咬住不放的收尾人',
+   passive:'close', passiveText:'每勾掉一张杠杆卡，额外扣 BOSS 5 血'},
+  {id:'knowdo', name:'心行者', desc:'不跟自己讲道理，先动起来。', bonus:{focus:4,faith:4}, title:'知行合一的心行者',
+   passive:'knowdo', passiveText:'知行涨得更快，知行 ≥70 时伤害再 +10%'}
+];
+
+var GOALS = [
+  {t:'一年后，我的作品能自己带来收入', short:'作品能自己带来收入'},
+  {t:'一年后，我能一口气跑完 5 公里，并且睡得着', short:'身体能跑完 5 公里'},
+  {t:'一年后，手上的事不靠我盯着也能自己转', short:'事情不靠我盯也能转'},
+  {t:'一年后，我能在任何人面前三分钟讲清我在做什么', short:'三分钟讲清我在做什么'},
+  {t:'一年后，我有一笔能撑六个月的现金', short:'有半年不慌的现金'},
+  {t:'一年后，我说过的每件小事都真的做了', short:'说过的小事都真的做了'}
+];
+
+var ANTIS = [
+  {t:'五年后同一个周二的早晨，我在同一班地铁里，刷着别人的人生。', short:'还在同一班地铁里刷别人的人生'},
+  {t:'我成了那种永远在准备、永远没开始的人。', short:'永远在准备、永远没开始'},
+  {t:'我把想做的事，全部换成了「等有空」。', short:'想做的事都换成了「等有空」'},
+  {t:'我变成了只会抱怨、不会动手的人。', short:'只会抱怨、不会动手'},
+  {t:'十年后我还在跟人解释「我本可以」。', short:'十年后还在解释「我本可以」'},
+  {t:'我懂了很多道理，却一件都没有做出来。', short:'懂了很多道理，一件没做出来'}
+];
+
+var BOSSES = [
+  {name:'写完第一章，能给别人看', first:'写下第一句烂句子', obstacle:'你不知道第一句该写什么，已经改了七遍开头'},
+  {name:'把方案发给 10 个可能买的人', first:'先写三句话的自我介绍', obstacle:'你怕一发出去就被当成推销'},
+  {name:'连续第 12 天训练不断更', first:'换上鞋，走出门', obstacle:'身体有点酸，脑子在找借口'},
+  {name:'把那个半成品真正发布出去', first:'把它打开，先看五分钟', obstacle:'你总觉得还差一点，而差的那点别人根本看不出来'},
+  {name:'跟着教程做完第一个练习', first:'装好环境，跑通第一行代码', obstacle:'报错第三次了，你开始怀疑自己不适合干这个'},
+  {name:'把拖了三个月的那通电话打完', first:'先把要说的三句话写下来', obstacle:'你已经在心里演了八遍对方拒绝你'},
+  {name:'把「知道」变成「做到」', first:'关掉教程，先做三分钟', obstacle:'你又打开了一份「更全的攻略」，看完觉得自己已经会了'}
+];
+
+var WAKE_OPTS = [
+  {lb:'先摸手机：消息、热搜、昨天的评论', ds:'一天从别人的议程开始。', e:{energy:-4,focus:-16,faith:-5},
+   res:'二十分钟过去了，你还躺着。别人的高光片段先把你今天的电量借走了。'},
+  {lb:'拉开窗帘，站在光里两分钟，喝一杯水', ds:'不刷手机，先让自己上线。', e:{energy:8,focus:10,faith:2},
+   res:'光落在脸上，眼睛慢慢对焦。你还没开始干活，但你已经在了。'},
+  {lb:'关掉闹钟，再睡二十分钟', ds:'身体舒服了，脑子更糊了。', e:{energy:12,focus:-8,faith:-8},
+   res:'醒来时更累。你从「来不及」的状态开始了一天。'},
+  {lb:'坐起来，写三行：今天最重要的是哪一件事', ds:'先定方向，再起床。', e:{energy:4,focus:12,faith:6},
+   res:'三行字，把今天从「一堆事」压成了「一件事」。'},
+  {lb:'直接下楼走十分钟，先把身体叫醒', ds:'用身体启动，而不是用脑子启动。', e:{energy:10,focus:6,faith:3},
+   res:'回来的时候心跳是热的，脑子安静了。'}
+];
+
+/* 突发：随机插入，正常的计划会被打断 */
+var CRISES = [
+  {tag:'临时加码',
+   text:'有人丢来一个「今天就要」的东西，语气很客气，但期限是今晚。',
+   opts:[
+     {lb:'接下来两小时全给它', kind:'drift', e:{energy:-22,faith:2},
+      res:'你做完了别人的急事。自己的进度条停在原地，天已经黑了。'},
+     {lb:'先给一个能看的版本，二十分钟收工', kind:'rest', e:{energy:-9,focus:-4,faith:4},
+      res:'你给的是一版「够用」的东西。对方说谢谢，你保住了下午。'},
+     {lb:'说「明早第一件事」，然后继续手上的', kind:'push', e:{energy:-3,faith:-5,boss:5},
+      res:'对方沉默了三秒。你把多出来的时间打进了自己那一格。'}
+   ]},
+  {tag:'家里来电话',
+   text:'电话响了，是家里。可能是小事，也可能不是。',
+   opts:[
+     {lb:'放下一切，先听他们说完', kind:'rest', e:{energy:-12,faith:8,focus:-4},
+      res:'你花了四十分钟。挂掉之后心是定的，手是空的。'},
+     {lb:'说明情况，约一个具体的时间回电', kind:'push', e:{energy:-4,faith:2,boss:4},
+      res:'你说「晚上八点我打给你」。你守住了今天，也守住了关系。'},
+     {lb:'不接，晚点再说', kind:'drift', e:{energy:-2,faith:-9,boss:3},
+      res:'手机在桌上震了三次。你假装没看见，但那三次一直在。'}
+   ]},
+  {tag:'身体报警',
+   text:'头开始疼，胃也不舒服。身体在提要求。',
+   opts:[
+     {lb:'停下来，吃药，躺二十分钟', kind:'rest', e:{energy:16,focus:4,faith:2},
+      res:'二十分钟后你活过来了。这不是浪费时间，这是把工具修好。'},
+     {lb:'硬撑，靠意志力继续', kind:'push', e:{energy:-14,focus:-8,faith:-4,boss:6},
+      res:'你多打了一格血，代价是后面三回合都在雾里。'},
+     {lb:'灌一杯咖啡，假装没事', kind:'drift', e:{energy:6,focus:-8,faith:-5},
+      res:'心跳快了，手在抖，注意力散了。'}
+   ]},
+  {tag:'工具崩了',
+   text:'网络断了 / 软件崩了 / 打印机动不了。你被卡在原地。',
+   opts:[
+     {lb:'花四十分钟把它修好', kind:'drift', e:{energy:-10,focus:-6,faith:-2},
+      res:'修好了，也修没了。四十分钟只换来「回到原点」。'},
+     {lb:'换一个笨办法，手工做', kind:'push', e:{energy:-14,boss:8,focus:2},
+      res:'你绕过了它。笨办法不快，但它往前走了。'},
+     {lb:'干脆换个时间段再说', kind:'drift', e:{energy:4,faith:-8},
+      res:'你合上电脑。今天少了一格，而且你知道是哪一格。'}
+   ]}
+];
+
+var DIFFS = {
+  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:100, decay:5, cost:1.0},
+  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:105, decay:6, cost:1.10}
+};
+
+/* ================= 状态 ================= */
+var S = {
+  diff:'normal',
+  energy:60, focus:45, faith:35, know:44, bossHP:100, bossMax:100, knowPushes:0,
+  combo:0, maxCombo:0, noise:0, crashNext:false, crashed:0,
+  identity:null, goal:null, anti:null, boss:null, wake:null,
+  quests:[], done:{}, round:0, sound:true, lastPick:0, phase:'idle',
+  best:null, worst:null
+};
+
+/* ================= 音效 ================= */
+var AC = null;
+function beep(freq, dur, type, vol){
+  if(!S.sound) return;
+  try{
+    if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if(AC.state === 'suspended' && AC.resume) AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.value = vol || 0.05;
+    o.connect(g); g.connect(AC.destination);
+    var t = AC.currentTime;
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (dur||0.12));
+    o.start(t); o.stop(t + (dur||0.12) + 0.02);
+  }catch(e){}
+}
+document.getElementById('muteBtn').addEventListener('click', function(){
+  S.sound = !S.sound;
+  document.getElementById('muteIcon').textContent = S.sound ? '🔊' : '🔇';
+  if(S.sound) beep(660,0.08,'sine',0.04);
+});
+
+/* ================= 工具 ================= */
+var _elCache = {};
+function $(id){
+  var el = _elCache[id];
+  if(!el || !el.isConnected){ el = _elCache[id] = document.getElementById(id); }
+  return el;
+}
+function clamp(v){ return Math.max(0, Math.min(100, Math.round(v))); }
+function show(id){
+  var all = document.querySelectorAll('.screen');
+  for(var i=0;i<all.length;i++) all[i].classList.remove('on');
+  $(id).classList.add('on');
+}
+var toastTimer = null;
+function toast(msg){
+  var el = $('toast'); el.textContent = msg; el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 2100);
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function findQuest(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return i; return 0; }
+
+/* ================= 历史记录 ================= */
+var HKEY = 'one_day_history_v2';
+var DKEY = 'one_day_days_v2';
+function getDays(){ try{ return parseInt(localStorage.getItem(DKEY) || '0', 10) || 0; }catch(e){ return 0; } }
+function bumpDays(){ var n = getDays() + 1; try{ localStorage.setItem(DKEY, String(n)); }catch(e){} return n; }
+function loadHist(){
+  try{
+    var a = JSON.parse(localStorage.getItem(HKEY) || '[]');
+    if(!Array.isArray(a)) return [];
+    // 兼容旧数据 / 坏数据：只保留结构完整的记录
+    return a.filter(function(r){
+      return r && typeof r === 'object' && r.grade && typeof r.score === 'number';
+    });
+  }catch(e){ return []; }
+}
+function saveHist(rec){
+  try{
+    var h = loadHist(); h.unshift(rec); h = h.slice(0,7);
+    localStorage.setItem(HKEY, JSON.stringify(h));
+  }catch(e){}
+}
+function renderHist(){
+  var h = loadHist();
+  if(!h.length){ $('histBox').style.display = 'none'; return; }
+  $('histBox').style.display = 'block';
+  $('histDays').textContent = '第 ' + (getDays() + 1) + ' 天';
+  var html = '';
+  for(var i=0;i<Math.min(h.length,3);i++){
+    var r = h[i];
+    html += '<li><span class="g">' + esc(r.grade) + '</span><span class="d">' + esc(r.date) + '</span>'
+         + '<span class="t">' + esc(r.boss || '—') + '</span><span class="s">' + r.score + '</span></li>';
+  }
+  $('histList').innerHTML = html;
+}
+
+/* ================= 六个选择 ================= */
+var STEPS = [
+  { title:'醒来的第一分钟，你做了什么？',
+    hint:'一天的方向，常常在还没下床时就定了。',
+    opts: WAKE_OPTS,
+    pick:function(i){ S.wake = i; } },
+  { title:'今天，你是谁？',
+    hint:'不是职业，是你今天愿意按哪种方式行事。每个身份都带一个被动。',
+    opts: IDENTITIES.map(function(x){ return {lb:x.name, ds:x.desc + ' ' + x.passiveText + '。'}; }),
+    pick:function(i){ S.identity = IDENTITIES[i]; } },
+  { title:'你最怕变成什么样子？',
+    hint:'愿望太模糊，推不动人；恐惧很具体，能点火。',
+    opts: ANTIS.map(function(x){ return {lb:x.t, ds:'这一条，会在你撑不住的时候被想起'}; }),
+    pick:function(i){ S.anti = ANTIS[i]; } },
+  { title:'一年后，你怎么算赢？',
+    hint:'只写一个。写两个等于没写。',
+    opts: GOALS.map(function(x){ return {lb:x.t, ds:'胜利条件'}; }),
+    pick:function(i){ S.goal = GOALS[i]; } },
+  { title:'这个月的 BOSS 是什么？',
+    hint:'不是「变好」，是一件能打掉血的具体事。',
+    opts: BOSSES.map(function(x){ return {lb:x.name, ds:'今天的目标：打掉它一格血'}; }),
+    pick:function(i){ S.boss = BOSSES[i]; } },
+  { title:'今天的三个杠杆，选三个',
+    hint:'选多了等于没选。三个，是今天真正会做的量。',
+    multi:3,
+    opts: QUESTS.map(function(x){ return {lb:x.t, ds:''}; }),
+    pick:function(list){ S.quests = list; } }
+];
+
+var stepIdx = 0, picked = [];
+
+function renderStep(){
+  var st = STEPS[stepIdx];
+  $('stepNo').textContent = ('0'+(stepIdx+1)).slice(-2) + ' / 06';
+  var bk = $('backBtn');
+  bk.style.display = stepIdx > 0 ? 'inline-block' : 'none';
+  var dots = '';
+  for(var i=0;i<6;i++) dots += '<i class="' + (i<stepIdx?'done':(i===stepIdx?'cur':'')) + '"></i>';
+  $('dots').innerHTML = dots;
+  $('qTitle').textContent = st.title;
+  $('qHint').textContent = st.hint;
+
+  picked = [];
+  var html = '';
+  for(var j=0;j<st.opts.length;j++){
+    var o = st.opts[j];
+    html += '<button class="opt" data-i="'+j+'" aria-pressed="false"><div class="row">'
+         +  '<span class="num">'+('0'+(j+1)).slice(-2)+'</span>'
+         +  '<span class="body"><span class="lb">'+esc(o.lb)+'</span>'
+         +  (o.ds ? '<span class="ds">'+esc(o.ds)+'</span>' : '')
+         +  '</span></div>' + (st.multi ? '<span class="tick"></span>' : '') + '</button>';
+  }
+  $('opts').className = 'opts' + (st.multi ? ' grid2' : (st.opts.length >= 6 ? ' dense' : ''));
+  $('opts').innerHTML = html;
+  $('setupFoot').innerHTML = '';
+
+  var btns = $('opts').querySelectorAll('.opt');
+  for(var k=0;k<btns.length;k++){
+    btns[k].addEventListener('click', function(){
+      var idx = parseInt(this.getAttribute('data-i'), 10);
+      if(st.multi){
+        var pos = picked.indexOf(idx);
+        if(pos >= 0){ picked.splice(pos,1); this.classList.remove('sel'); }
+        else if(picked.length < st.multi){ picked.push(idx); this.classList.add('sel'); }
+        else { toast('最多选 ' + st.multi + ' 个'); return; }
+        this.querySelector('.tick').textContent = this.classList.contains('sel') ? '✓' : '';
+        this.setAttribute('aria-pressed', this.classList.contains('sel') ? 'true' : 'false');
+        beep(520,0.05,'sine',0.03);
+        renderFoot();
+      }else{
+        beep(700,0.09,'sine',0.05);
+        st.pick(idx);
+        advance();
+      }
+    });
+  }
+  if(st.multi) renderFoot();
+}
+
+function renderFoot(){
+  var st = STEPS[stepIdx];
+  if(!st.multi) return;
+  var ok = picked.length === st.multi;
+  $('setupFoot').innerHTML = '<button class="btn" id="nextStep" ' + (ok?'':'disabled') + '>'
+    + (stepIdx === 5 ? '就这样，开始这一天' : '下一步') + '</button>';
+  $('nextStep').addEventListener('click', function(){
+    var list = [];
+    for(var i=0;i<picked.length;i++) list.push(QUESTS[picked[i]].id);
+    st.pick(list);
+    beep(880,0.12,'sine',0.05);
+    advance();
+  });
+}
+
+function advance(){
+  stepIdx++;
+  if(stepIdx >= STEPS.length){ startDay(); return; }
+  renderStep();
+}
+
+/* ================= 十四个回合 ================= */
+function buildRounds(){
+  var b = S.boss, g = S.goal, a = S.anti;
+  return [
+    { time:'07:20', tag:'出门前',
+      text:'你在桌前坐下。屏幕上还是那句没写出来的「<b>'+esc(b.first)+'</b>」。窗外刚开始有车声。',
+      opts:[
+        {lb:'把手机放到另一个房间，开始 90 分钟纯专注', kind:'push', e:{energy:-20,boss:20}, tags:['hard','first','act'],
+         res:'前二十分钟很难受，第四十分钟你忘了时间。这是今天最值钱的一段。'},
+        {lb:'先回一下昨晚的消息，热热身', kind:'drift', e:{energy:-6,focus:-12,faith:-6}, tags:[],
+         res:'你回了六条，又冒出三条新的。热身结束，脖子先累了。'},
+        {lb:'太早了，先刷十五分钟找找状态', kind:'drift', e:{energy:-4,focus:-16,faith:-8}, tags:[],
+         res:'十五分钟变成四十分钟。你的状态在别人的生活里。'}
+      ]},
+    { time:'08:10', tag:'路上',
+      text:'路上四十分钟，没有人能找到你。这是今天唯一一段免费的时间。',
+      opts:[
+        {lb:'把今天的第一步想清楚，在备忘录里写三行', kind:'push', e:{focus:2,faith:4,energy:-2}, tags:['write'],
+         res:'到站的时候，你已经知道第一句该写什么了。'},
+        {lb:'闭眼靠一会儿，什么都不想', kind:'rest', e:{energy:10,focus:6}, tags:[],
+         res:'四十分钟的空白。下车时你比上车时清醒。'},
+        {lb:'刷手机到站', kind:'drift', e:{focus:-12,faith:-4,energy:-2}, tags:[],
+         res:'下车的时候你有点烦，但说不清在烦什么。'}
+      ]},
+    { time:'09:10', tag:'第一个坑',
+      text:'第一个坑来了：<b>'+esc(b.obstacle)+'</b>。',
+      opts:[
+        {lb:'硬啃四十分钟，哪怕只推进一点点', kind:'push', e:{energy:-16,boss:14}, tags:['first'],
+         res:'你没有解决它，但你把它从「可怕」变成了「具体」。具体就能下手。'},
+        {lb:'先换一件更舒服的小事做', kind:'drift', e:{energy:-8,boss:3,faith:-4}, tags:[],
+         res:'桌面清了，邮件回了，最容易的那格血没掉。'},
+        {lb:'去问人、去搜答案，花十五分钟', kind:'push', e:{energy:-6,boss:7,focus:-2}, tags:['ask'],
+         res:'你找到了别人踩过的坑。绕路也是一种推进。'}
+      ]},
+    { time:'10:40', tag:'消息洪水',
+      text:'群里 99+ 条。有人 @ 你，有人发「在吗」，有人把不是你的活丢过来。',
+      opts:[
+        {lb:'统一攒到 11:30 再回，先做完手上这段', kind:'push', e:{energy:-7,boss:11}, tags:['hard'],
+         res:'世界没有因为你晚回一小时而崩塌。手上这段完成了。'},
+        {lb:'立刻处理，怕耽误事', kind:'drift', e:{energy:-12,focus:-10,faith:-4}, tags:[],
+         res:'你处理了七件事，其中五件本来不一定要今天。'},
+        {lb:'顺手把别人那件也接了', kind:'drift', e:{energy:-14,faith:4}, tags:[],
+         res:'你成了「好说话的人」。今天的时间预算又少了一格。'}
+      ]},
+    { time:'11:30', tag:'一个机会', crisis:true,
+      text:'有人问：「你那件事做得怎么样了？我认识一个人，可能正好需要。」',
+      opts:[
+        {lb:'把半成品整理成一版，立刻发过去', kind:'push', e:{energy:-12,boss:9,faith:8}, tags:['ship','msg'],
+         res:'它不完美，但它存在了。存在的东西才有可能被转发。'},
+        {lb:'说「还在打磨，过两周给你」', kind:'drift', e:{faith:-6,boss:2}, tags:[],
+         res:'对方说「好呀」，然后你们都没再提这件事。'},
+        {lb:'回「给我十分钟」，先把最丑的那部分说清楚', kind:'push', e:{energy:-6,boss:6,faith:6}, tags:['ask'],
+         res:'你承认了哪里还没做好。对方反而更想帮你。'}
+      ]},
+    { time:'12:20', tag:'午饭',
+      text:'半天的力气用掉了。你有四十分钟，可以选择怎么补回来。',
+      opts:[
+        {lb:'一个人吃，吃完走二十分钟，晒到太阳', kind:'rest', e:{energy:15,focus:9,faith:4}, tags:['walk','water','body'],
+         res:'光落在脸上，脑子里那句「我不行」的音量小了一点。'},
+        {lb:'边吃边看剧，反正就一会儿', kind:'drift', e:{energy:10,focus:-10}, tags:[],
+         res:'饭吃完，剧还差两集。脑子留在剧里，人回到桌边。'},
+        {lb:'找人一起吃，聊点真的（不是吐槽）', kind:'social', e:{energy:10,faith:6}, tags:['msg'],
+         res:'你说清了自己在做什么。有人记住了这件事。'}
+      ]},
+    { time:'12:40', tag:'你知道该怎么做',
+      text:'你收藏了一份「最全攻略」，一口气看完。看完的感觉，很像已经做到了。',
+      opts:[
+        {lb:'关掉页面，先照第一步做三分钟', kind:'push', e:{energy:-10,boss:12,focus:2}, tags:['doit','act'],
+         res:'三分钟变成四十分钟。原来你不是不会，是一直没开始。'},
+        {lb:'先把整套看完，做一套漂亮笔记，明天开始', kind:'know', e:{energy:-6,focus:6,faith:2}, tags:['read'],
+         res:'笔记做得很好看。进度条没动，但你觉得自己已经准备好了。'},
+        {lb:'收藏起来，「等下就做」', kind:'drift', e:{energy:-2,faith:-6,focus:-6}, tags:[],
+         res:'它进了收藏夹，和另外八十七个「等下就做」放在一起。'}
+      ]},
+    { time:'14:00', tag:'别人的事', crisis:true,
+      text:'有人来救火：「就半小时，很快。」',
+      opts:[
+        {lb:'答应下来', kind:'drift', e:{energy:-18,faith:-2}, tags:[],
+         res:'半小时变成两小时。你的 BOSS 在原地等你，还更丑了。'},
+        {lb:'说「不」，并且说清楚为什么', kind:'push', e:{energy:-4,faith:10}, tags:['no'],
+         res:'对方愣了一下，然后说「行，那我自己弄」。天没塌。'},
+        {lb:'折中：给他一个十分钟的答案', kind:'social', e:{energy:-8,focus:-4,faith:2}, tags:[],
+         res:'你守住了边界的一半，也守住了自己的一半。'}
+      ]},
+    { time:'15:00', tag:'手指开始找乐子',
+      text:'手上这段卡住了。你的手指开始自己找乐子——那里有一整个互联网。',
+      opts:[
+        {lb:'定一个 25 分钟计时器，只解决一个小问题', kind:'push', e:{energy:-10,boss:9}, tags:['deep','doit'],
+         res:'二十五分钟只解决了一个问题，但你把「卡住」变成了「在动」。'},
+        {lb:'打开短视频，「就看五分钟」', kind:'drift', e:{energy:-4,focus:-14,faith:-8}, tags:[],
+         res:'五十分钟后你抬起头，已经不记得刚才想干什么。'},
+        {lb:'花十分钟把桌面清空，再回来继续', kind:'rest', e:{energy:-2,focus:6,faith:2}, tags:['tidy'],
+         res:'视线干净了，脑子也跟着空出一块地方。'}
+      ]},
+    { time:'15:40', tag:'低谷',
+      text:'你开始怀疑「<b>'+esc(g.short)+'</b>」。进度看起来太小了，小到像没发生。',
+      opts:[
+        {lb:'把「'+esc(a.short)+'」在脑子里放十秒，然后硬撑四十分钟', kind:'push', e:{energy:-18,boss:13,faith:10}, tags:['hard'],
+         res:'恐惧比愿望更好用。你带着一点怒气，打掉了今天最难的那格血。'},
+        {lb:'关掉电脑，睡二十分钟', kind:'rest', e:{energy:16,focus:6}, tags:[],
+         res:'醒来时世界没变，但你重新能看清楚了。'},
+        {lb:'刷一会儿「别人已经做到了」的内容', kind:'drift', e:{energy:-4,faith:-12,focus:-10}, tags:[],
+         res:'你看了一个小时的成功故事，然后更确定自己来不及了。'}
+      ]},
+    { time:'17:20', tag:'晚上的约', crisis:true,
+      text:'今天还剩两格时间。有人约你晚上出去。',
+      opts:[
+        {lb:'推掉，把 BOSS 的最后一段打完', kind:'push', e:{energy:-16,boss:16,faith:4}, tags:['first'],
+         res:'你关掉对话框。七点半，你把那段收尾了。'},
+        {lb:'去。见人，聊点真的', kind:'social', e:{energy:6,faith:8}, tags:['msg'],
+         res:'饭桌上的一句话，可能值你三个月的摸索。'},
+        {lb:'不去，也不干活，躺着', kind:'drift', e:{energy:4,faith:-6}, tags:[],
+         res:'你既没休息好，也没推进。时间被「算了」吃掉。'}
+      ]},
+    { time:'18:30', tag:'晚饭',
+      text:'晚饭。桌上有家人，或者只有你和手机。',
+      opts:[
+        {lb:'好好吃饭，不看屏幕，聊十分钟真的', kind:'rest', e:{energy:14,faith:6,focus:2}, tags:['water'],
+         res:'你尝到了饭的味道。人也慢慢回到了自己身上。'},
+        {lb:'边吃边处理工作消息', kind:'drift', e:{energy:8,focus:-10,faith:-2}, tags:[],
+         res:'饭是热的，人是散的。你吃完了，但没有休息。'},
+        {lb:'一个人吃，顺便读十页', kind:'rest', e:{energy:8,focus:9,faith:2}, tags:['read'],
+         res:'十页不多，但它们把你从白天的碎里捞了出来。'}
+      ]},
+    { time:'19:40', tag:'计划外',
+      text:'一件计划之外的事砸进来——家里有事、工作临时加码、或者身体开始报警。',
+      opts:[
+        {lb:'先处理它，剩下的时间只做最小的一步', kind:'push', e:{energy:-14,boss:6,faith:6}, tags:[],
+         res:'今天变形了，但没有断。最小的一步也是往前的。'},
+        {lb:'被打断就算了，明天再说', kind:'drift', e:{energy:-4,faith:-10}, tags:[],
+         res:'「明天再说」是今天说过的第七次。'},
+        {lb:'找人吐槽半小时', kind:'drift', e:{energy:2,faith:-8}, tags:[],
+         res:'吐槽让你舒服了十分钟，然后你把同样的情绪又带回了桌前。'}
+      ]},
+    { time:'21:30', tag:'收尾',
+      text:'一天快结束了。你还剩一点力气——刚好够为明天做一件事。',
+      opts:[
+        {lb:'写两百字：今天学到什么，明天第一件事是什么', kind:'push', e:{energy:-6,faith:8}, tags:['write'],
+         res:'写下来之后，今天从「好像又白过了」变成「有据可查」。'},
+        {lb:'把明天要用的东西摆好：材料摊开、鞋放门口、页面停在那一行', kind:'rest', e:{energy:-4,faith:6}, tags:['prep'],
+         res:'明天的你不用再花二十分钟找状态，因为今晚的你已经替他开始了。'},
+        {lb:'奖励自己刷一会儿', kind:'drift', e:{energy:-8,focus:-10,faith:-8}, tags:[],
+         res:'「奖励」变成了两个小时。你带着别人的生活入睡。'}
+      ]},
+    { time:'22:40', tag:'睡前',
+      text:'灯关了。最后一个选择，决定明天早上你是谁。',
+      opts:[
+        {lb:'手机放到客厅，读十页书', kind:'rest', e:{energy:6,faith:8,focus:6}, tags:['noscreen','read'],
+         res:'房间第一次安静下来。你听见了自己的呼吸。'},
+        {lb:'躺床上刷到困', kind:'drift', e:{energy:-4,focus:-12,faith:-6}, tags:[],
+         res:'屏幕的光把睡意往后推了一小时。'},
+        {lb:'直接睡，今天算完', kind:'rest', e:{energy:10,faith:2}, tags:[],
+         res:'你睡了。今天结束了，就这么结束。'}
+      ]}
+  ];
+}
+
+var ROUNDS = [];
+var VIEW = null;
+
+function startDay(){
+  var d = DIFFS[S.diff] || DIFFS.normal;
+  S.energy=d.energy; S.focus=d.focus; S.faith=d.faith; S.know=d.know===undefined?44:d.know; S.knowPushes=0;
+  S.bossMax=d.bossMax; S.bossHP=d.bossMax;
+  S.combo=0; S.maxCombo=0; S.noise=0; S.crashNext=false; S.crashed=0;
+  S.done={}; S.round=0; S.best=null; S.worst=null; S.lastPick=0;
+
+  if(S.identity){
+    var bb = S.identity.bonus;
+    if(bb.energy) S.energy = clamp(S.energy + bb.energy);
+    if(bb.focus)  S.focus  = clamp(S.focus  + bb.focus);
+    if(bb.faith)  S.faith  = clamp(S.faith  + bb.faith);
+  }
+  if(S.wake !== null && WAKE_OPTS[S.wake]) applyE(WAKE_OPTS[S.wake].e, [], 'wake');
+
+  ROUNDS = buildRounds();
+  $('hudBoss').textContent = 'BOSS · ' + S.boss.name;
+  show('screen-day');
+  $('screen-day').scrollTop = 0;
+  renderRound();
+}
+
+function applyE(e, tags, kind){
+  var before = {e:S.energy, f:S.focus, fa:S.faith, hp:S.bossHP, combo:S.combo, noise:S.noise};
+  var pid = S.identity ? S.identity.passive : '';
+  var diff = DIFFS[S.diff] || DIFFS.normal;
+
+  var de = e.energy || 0, df = e.focus || 0, dfa = e.faith || 0;
+
+  // 难度：精力消耗上调
+  if(de < 0) de = -Math.round(-de * diff.cost);
+  if(de < 0 && pid === 'save') de = -Math.round(-de * 0.85);
+  if(df > 0 && pid === 'learn') df += 4;
+  if(kind === 'push') df -= 4;
+  if((kind === 'rest' || kind === 'social') && df > 0) df = Math.round(df * 2);
+  if(dfa > 0 && pid === 'faith') dfa = Math.round(dfa * 1.5);
+
+  // 宕机余波：本回合一切收益减半
+  var crashedNow = S.crashNext;
+  if(crashedNow){
+    df = Math.round(df * 0.5);
+    dfa = Math.round(dfa * 0.5);
+  }
+
+  S.energy = clamp(S.energy + de);
+  S.focus  = clamp(S.focus  + df);
+  S.faith  = clamp(S.faith  + dfa);
+
+  // 透支：精力见底时信念收益减半
+  if(S.energy <= 15 && dfa > 0){ S.faith = clamp(S.faith - Math.round(dfa * 0.5)); }
+
+  // 杂念：走神累积，休息清理
+  if(kind === 'drift') S.noise = Math.min(5, S.noise + 1);
+  else if(kind === 'rest' || kind === 'wake') S.noise = Math.max(0, S.noise - 1);
+
+  // 连击
+  if(kind === 'push'){ S.combo++; if(S.combo > S.maxCombo) S.maxCombo = S.combo; }
+  else if(kind === 'drift'){ S.combo = 0; }
+
+  // 知行合一：做了才涨，只想不做会掉
+  var dk = 0;
+  var steady = (S.focus >= 40 && S.energy > 12);
+  if(kind === 'push'){
+    S.knowPushes++;
+    if(steady) dk = 8 + (pid === 'knowdo' ? 3 : 0) + (S.knowPushes >= 3 ? 2 : 0);
+    else dk = -4;                       // 硬撑 / 透支：行在台上，知说不行
+  } else if(kind === 'drift'){
+    S.knowPushes = 0; dk = -10;
+  } else if(kind === 'rest' || kind === 'social'){
+    dk = 3;
+  } else if(kind === 'know'){
+    S.knowPushes = 0; dk = -6;
+  }
+  if(kind !== 'wake') dk -= 2;          // 潜意识每回合往回滚一点（醒来那一分钟不算）
+  if(crashedNow) dk = Math.round(dk * 0.5);
+  S.know = clamp(S.know + dk);
+
+  // 伤害
+  var dmg = 0;
+  if(e.boss){
+    var ff = 0.10 + Math.pow(Math.max(0,S.focus)/100, 1.5) * 1.7;
+    if(S.know >= 78) ff *= 1.18;
+    else if(S.know <= 32) ff *= 0.78;
+    if(pid === 'knowdo' && S.know >= 70) ff *= 1.10;
+    if(S.focus >= 85) ff += (pid === 'flow' ? 0.3 : 0.18);
+    ff *= (1 - Math.min(0.30, S.noise * 0.10));
+    if(S.energy <= 15) ff *= 0.6;
+    if(crashedNow) ff *= 0.5;
+    dmg = Math.round(e.boss * ff * 1.32);
+    if(S.combo >= 3 && S.focus >= 60) dmg += Math.min(8, S.combo * 2);
+  }
+
+  // 杠杆卡
+  var tagged = [];
+  for(var i=0;i<tags.length;i++){
+    var t = tags[i];
+    if(S.quests.indexOf(t) >= 0 && !S.done[t]){
+      S.done[t] = true;
+      S.faith = clamp(S.faith + 5);
+      dmg += (pid === 'close') ? 9 : 5;
+      tagged.push(QUESTS[findQuest(t)].t);
+    }
+  }
+  S.bossHP = Math.max(0, S.bossHP - dmg);
+  // 知行分裂：越打越怀疑
+  if(S.know <= 32 && kind === 'push') S.faith = clamp(S.faith - 2);
+
+  // 精力归零 → 宕机
+  if(S.energy <= 0 && !crashedNow){
+    S.crashNext = true;
+    S.crashed++;
+    S.faith = clamp(S.faith - 10);
+  } else if(crashedNow){
+    S.crashNext = false;
+  }
+
+  return {before:before, tagged:tagged, dmg:dmg, crashedNow:crashedNow, dk:dk};
+}
+
+function renderHUD(){
+  $('vEnergy').textContent = S.energy;
+  $('vFocus').textContent = S.focus;
+  $('vFaith').textContent = S.faith;
+  $('vKnow').textContent = S.know + '%';
+  $('bKnow').style.width = S.know + '%';
+  $('bEnergy').style.width = S.energy + '%';
+  $('bFocus').style.width = S.focus + '%';
+  $('bFaith').style.width = S.faith + '%';
+  $('bBoss').style.width = (S.bossHP / S.bossMax * 100) + '%';
+  $('hudHP').textContent = S.bossHP + ' / ' + S.bossMax;
+  $('hudRound').textContent = '回合 ' + Math.min(S.round + 1, ROUNDS.length) + ' / ' + ROUNDS.length;
+
+  $('buffFlow').className = 'buff flow' + (S.focus >= 85 ? ' on' : '');
+  $('buffCombo').className = 'buff combo' + (S.combo >= 2 ? ' on' : '');
+  $('buffCombo').textContent = '连击 ×' + S.combo;
+  $('buffTired').className = 'buff tired' + (S.energy <= 15 ? ' on' : '');
+  $('buffCrash').className = 'buff crash' + (S.crashNext ? ' on' : '');
+  $('buffNoise').className = 'buff noise' + (S.noise > 0 ? ' on' : '');
+  $('buffNoise').textContent = '杂念 ×' + S.noise;
+  $('buffUnion').className = 'buff union' + (S.know >= 78 ? ' on' : '');
+  $('buffSplit').className = 'buff split' + (S.know <= 32 ? ' on' : '');
+  $('buffClear').className = 'buff clear' + (S.bossHP <= 0 ? ' on' : '');
+}
+
+var _qh = null;
+function renderQuests(){
+  var doneCount = 0, html = '';
+  for(var i=0;i<S.quests.length;i++){
+    var id = S.quests[i], q = QUESTS[findQuest(id)], d = !!S.done[id];
+    if(d) doneCount++;
+    html += '<li class="' + (d?'done':'') + '"><span class="box">' + (d?'✓':'') + '</span><span class="tx">' + esc(q.t) + '</span></li>';
+  }
+  $('questList').innerHTML = html;
+  if(!_qh) _qh = document.querySelector('.quests .qh');
+  if(_qh) _qh.textContent = '今日杠杆 · ' + doneCount + ' / ' + S.quests.length;
+}
+
+function renderRound(){
+  var r = ROUNDS[S.round];
+
+  // 回合开始：注意力自然流失
+  if(S.round > 0){
+    S.focus = clamp(S.focus - (DIFFS[S.diff] || DIFFS.normal).decay);
+  }
+
+  // 精力耗尽：被迫停机一次
+  if(S.energy <= 0 && S.round > 0){
+    S.energy = 20; S.faith = clamp(S.faith - 6); S.noise = Math.min(5, S.noise + 1);
+    toast('精力耗尽：你被迫停了二十分钟');
+  }
+
+  var view = {time:r.time, tag:r.tag, text:r.text, opts:r.opts, crisis:false};
+  if(r.crisis && Math.random() < 0.55){
+    var c = CRISES[Math.floor(Math.random() * CRISES.length)];
+    view.tag = '突发 · ' + c.tag;
+    view.text = c.text;
+    view.opts = c.opts;
+    view.crisis = true;
+  }
+  VIEW = view;
+
+  $('hudClock').textContent = r.time;
+  var tagEl = $('sceneTag');
+  tagEl.className = 'scene-tag' + (view.crisis ? ' crisis' : '');
+  tagEl.textContent = r.time + ' · ' + view.tag;
+  $('sceneText').innerHTML = view.text;
+  $('resZone').innerHTML = '';
+
+  var html = '';
+  for(var i=0;i<view.opts.length;i++){
+    html += '<button class="opt" data-i="'+i+'"><div class="row">'
+         +  '<span class="num">' + 'ABC'.charAt(i) + '</span>'
+         +  '<span class="body"><span class="lb">' + esc(view.opts[i].lb) + '</span></span>'
+         +  '</div></button>';
+  }
+  S.phase = 'pick';
+  var dl = $('dayOpts');
+  dl.className = 'opts';
+  dl.style.pointerEvents = '';
+  dl.innerHTML = html;
+  renderHUD(); renderQuests();
+
+  var btns = dl.querySelectorAll('.opt');
+  for(var k=0;k<btns.length;k++){
+    btns[k].addEventListener('click', function(){
+      var idx = parseInt(this.getAttribute('data-i'), 10);
+      S.lastPick = idx;
+      choose(view.opts[idx]);
+    });
+  }
+}
+
+function choose(opt){
+  if(S.phase !== 'pick') return;          // 连点保护：一个回合只结一次
+  S.phase = 'settle';
+  beep(620,0.08,'triangle',0.05);
+  var r = applyE(opt.e, opt.tags || [], opt.kind);
+
+  var zone = $('resZone');
+  var d = '';
+  var dHP = r.before.hp - S.bossHP;
+  var dE = S.energy - r.before.e, dF = S.focus - r.before.f, dA = S.faith - r.before.fa;
+
+  if(dHP > 0) d += '<span class="chip up">BOSS −' + dHP + '</span>';
+  if(dHP === 0 && opt.e.boss && S.bossHP <= 0) d += '<span class="chip tag">BOSS 已清空</span>';
+  if(dE) d += '<span class="chip ' + (dE>0?'up':'dn') + '">精力 ' + (dE>0?'+':'') + dE + '</span>';
+  if(dF) d += '<span class="chip ' + (dF>0?'up':'dn') + '">专注 ' + (dF>0?'+':'') + dF + '</span>';
+  if(dA) d += '<span class="chip ' + (dA>0?'up':'dn') + '">信念 ' + (dA>0?'+':'') + dA + '</span>';
+  if(r.dk) d += '<span class="chip ' + (r.dk>0?'up':'dn') + '">知行 ' + (r.dk>0?'+':'') + r.dk + '</span>';
+  if(r.before.noise < S.noise) d += '<span class="chip dn">杂念 +' + (S.noise - r.before.noise) + '</span>';
+  if(r.before.noise > S.noise) d += '<span class="chip up">杂念 −' + (r.before.noise - S.noise) + '</span>';
+  for(var i=0;i<r.tagged.length;i++) d += '<span class="chip tag">杠杆 +1</span>';
+  if(r.crashedNow) d += '<span class="chip dn">宕机余波</span>';
+
+  zone.innerHTML = '<div class="delta">'+d+'</div>'
+    + '<p class="res">' + opt.res + '</p>'
+    + '<button class="btn" id="contBtn">' + (S.round >= ROUNDS.length-1 ? '结束这一天' : '继续') + '</button>';
+
+  var value = dHP + (dA > 0 ? dA * 0.6 : 0) + (dE > 0 ? dE * 0.3 : 0) - (opt.kind === 'drift' ? 6 : 0);
+  if(!S.best || value > S.best.v) S.best = {v:value, t:opt.lb};
+  if(opt.kind === 'drift' && (!S.worst || value < S.worst.v)) S.worst = {v:value, t:opt.lb};
+
+  var dl = $('dayOpts');
+  dl.classList.add('collapsed');
+  dl.style.pointerEvents = 'none';
+
+  if(S.crashNext) toast('宕机：下一回合所有效果减半');
+  else if(r.tagged.length) toast('杠杆完成 · ' + r.tagged[0].slice(0,9) + (r.tagged.length>1 ? ' 等' : ''));
+
+  renderHUD(); renderQuests();
+
+  $('contBtn').addEventListener('click', function(){
+    if(S.phase !== 'settle') return;       // 连点保护：不许跳回合
+    S.phase = 'move';
+    S.round++;
+    if(S.round >= ROUNDS.length){ finish(); }
+    else { renderRound(); $('screen-day').scrollTop = 0; }
+  });
+}
+
+/* ================= 结算 ================= */
+function finish(){
+  if(S.phase === 'result') return;          // 连点保护：结算只跑一次
+  S.phase = 'result';
+  var maxHP = S.bossMax;
+  var total = S.quests.length || 3, doneN = 0;
+  for(var i=0;i<S.quests.length;i++) if(S.done[S.quests[i]]) doneN++;
+  // 三杠杆全中 → 收尾清算
+  var allQuest = (total > 0 && doneN === total);
+  if(allQuest && S.bossHP > 0) S.bossHP = Math.max(0, S.bossHP - Math.round(maxHP * 0.08));
+  // 临门一脚：剩最后一格 + 三个杠杆全中 + 知行一致，才收得掉
+  var finalBlow = false;
+  if(S.bossHP > 0 && S.bossHP <= Math.round(maxHP * 0.10) && allQuest && S.know >= 70){
+    S.bossHP = 0; finalBlow = true;
+  }
+  var progress = Math.round((maxHP - S.bossHP) / maxHP * 100);
+  var qPct = total ? (doneN / total * 100) : 0;
+
+  var score = progress * 0.50 + S.faith * 0.16 + qPct * 0.15 + Math.min(S.maxCombo, 8) * 0.50 + S.know * 0.14;
+  if(S.energy < 15) score -= 4;
+  score = Math.max(0, Math.min(100, Math.round(score)));
+
+  var knowTxt;
+  if(S.know >= 78) knowTxt = S.know + '% · 手比脑子快，今天说的都做了';
+  else if(S.know >= 55) knowTxt = S.know + '% · 知道的大多做了，还剩几条留在嘴上';
+  else if(S.know >= 33) knowTxt = S.know + '% · 想得比做得多，攻略看得比动手勤';
+  else knowTxt = S.know + '% · 知行分裂：你懂的那套，一件也没落到手上';
+
+  var grade, title, verdict;
+  if(S.bossHP === 0){
+    grade = 'S+'; title = '今天通关了';
+    verdict = '「<b>' + esc(S.boss.name) + '</b>」的血条清零了。不是因为你今天特别有意志力，是因为你排对了顺序，也留够了力气：先打最硬的，剩下的时间才给别人。'
+      + (finalBlow ? '最后一格是你用一整天的知行一致顶进去的——不是想通了才做，是做到了才想通。' : '这一天值得被复制。');
+  } else if(S.faith <= 10){
+    grade = 'D'; title = '忙了一整天，但没有一天';
+    verdict = '你的时间被切成了碎片，信念跌到谷底。今天不是没做事，是没做成自己的事。明天只设一件事，把它放在第一个小时。';
+  } else if(S.know <= 32 && progress < 45){
+    grade = 'C'; title = '知道很多，做出来很少';
+    verdict = '你今天输入了不少：攻略、方法、别人的经验。但「<b>' + esc(S.boss.name) + '</b>」几乎没动——王阳明说得更狠：<b>知而不行，只是未知</b>。明天不要再看新东西，先把昨天知道的那一件做三分钟。';
+  } else if(score >= 86){
+    grade = 'S'; title = S.identity ? S.identity.title : '今天的你';
+    verdict = '你把今天打穿了，而且还剩力气。这种日子重复三十次，一年就换了。';
+  } else if(score >= 70){
+    grade = 'A'; title = S.identity ? S.identity.title : '今天的你';
+    verdict = '这一天是站着的。你推进了「<b>' + esc(S.boss.name) + '</b>」，也守住了几个不该让的边界。差的那点，多半是精力分配。';
+  } else if(score >= 52){
+    grade = 'B'; title = '还没被打散的人';
+    verdict = '你今天做了事，但也被拽走了几次。进度条动了，只是不够狠——「<b>' + esc(S.boss.first) + '</b>」这一步还留着。';
+  } else if(score >= 34){
+    grade = 'C'; title = '被日子推着走的人';
+    verdict = '今天大部分时间不属于你。你处理了很多事，但「<b>' + esc(S.boss.name) + '</b>」几乎没动。这不是能力问题，是顺序问题。';
+  } else {
+    grade = 'D'; title = '今天没有开始';
+    verdict = '你的一天被切成了碎片，BOSS 还在原地。别急着自责——明天开局第一个动作，就是「<b>' + esc(S.boss.first) + '</b>」。';
+  }
+
+  $('resGrade').textContent = grade;
+  $('resTitle').textContent = title;
+  $('resScore').textContent = ((DIFFS[S.diff] || DIFFS.normal).label) + ' · 得分 ' + score + ' / 100';
+  if(allQuest) verdict += '<br><br><b>三个杠杆全部命中</b>——收尾时 BOSS 额外掉了一格血。';
+  $('resVerdict').innerHTML = verdict;
+  $('sBoss').innerHTML = progress + '<small>%</small>';
+  $('sQuest').innerHTML = doneN + '<small>/' + total + '</small>';
+  $('sCombo').innerHTML = S.maxCombo + '<small>连</small>';
+  $('resBest').innerHTML = S.best ? '<b>' + esc(S.best.t) + '</b>' : '今天没有一步是往前推的。';
+  $('resWorst').innerHTML = S.worst ? '<b>' + esc(S.worst.t) + '</b>' : '没有明显让步——这是好事。';
+  $('resKnow').textContent = knowTxt;
+
+  $('pFirst').textContent = S.boss.first;
+  $('pAnti').textContent = S.anti.short;
+  $('pQuest').innerHTML = doneN >= 2
+    ? '今天已经勾掉 ' + doneN + ' 张杠杆。明天只留<b>两张</b>，做完再加。'
+    : '今天的杠杆只勾了 ' + doneN + ' 张。明天从<b>一张</b>开始——一张做满，胜过三张摆着。';
+
+  $('resQuote').textContent = S.faith >= 60
+    ? '「你不是在追求一个模糊的目标，你是在逃离一个具体的噩梦。」——今天你两边都用上了。'
+    : '「改变不需要一年，需要一个不再被切碎的早晨。」';
+
+  var dayNo = bumpDays();
+  var now = new Date();
+  var date = (now.getMonth()+1) + '/' + now.getDate();
+  saveHist({date:date, grade:grade, score:score, boss:S.boss.name, done:doneN, know:S.know});
+  $('resKicker').textContent = '结算 · 第 ' + dayNo + ' 天';
+  renderHist();
+
+  beep(520,0.5,'sine',0.05);
+  show('screen-result');
+  $('screen-result').scrollTop = 0;
+}
+
+/* ================= 绑定 ================= */
+$('startBtn').addEventListener('click', function(){
+  beep(760,0.1,'sine',0.05);
+  stepIdx = 0;
+  renderStep();
+  show('screen-setup');
+});
+
+var diffBtns = $('diffRow').querySelectorAll('.diff');
+for(var di=0; di<diffBtns.length; di++){
+  diffBtns[di].addEventListener('click', function(){
+    for(var q=0;q<diffBtns.length;q++) diffBtns[q].classList.remove('on');
+    this.classList.add('on');
+    S.diff = this.getAttribute('data-d');
+    beep(560,0.06,'sine',0.03);
+  });
+}
+
+$('backBtn').addEventListener('click', function(){
+  if(stepIdx <= 0) return;
+  stepIdx--; beep(420,0.06,'sine',0.03); renderStep();
+});
+
+$('againBtn').addEventListener('click', function(){ startDay(); });
+$('resetBtn').addEventListener('click', function(){
+  stepIdx = 0; picked = [];
+  renderStep();
+  show('screen-setup');
+});
+
+/* 键盘：1/2/3 */
+document.addEventListener('keydown', function(ev){
+  var k = ev.key;
+  if(k === 'Enter'){
+    if(S.phase === 'settle'){ var c = $('contBtn'); if(c) c.click(); return; }
+    if($('screen-result').classList.contains('on')){ $('againBtn').click(); return; }
+    var nx = $('nextStep');
+    if($('screen-setup').classList.contains('on') && nx && !nx.hasAttribute('disabled')){ nx.click(); }
+    return;
+  }
+  if(k !== '1' && k !== '2' && k !== '3') return;
+  var i = parseInt(k,10) - 1;
+  if($('screen-day').classList.contains('on')){
+    var b = $('dayOpts').querySelectorAll('.opt')[i];
+    if(b && !b.closest('.collapsed')) b.click();
+    return;
+  }
+  if($('screen-setup').classList.contains('on')){
+    var sb = $('opts').querySelectorAll('.opt')[i];
+    if(sb) sb.click();
+  }
+});
+
+renderHist();
+</script>
+</body>
+</html>
