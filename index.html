@@ -36,7 +36,13 @@
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body,.opt,.btn,.diff,.mute,.back{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
   .opt,.btn,.diff,.mute,.back,.hud,.quests{-webkit-user-select:none;user-select:none}
-  .screen:focus{outline:none}
+  .screen:focus,.opts:focus{outline:none}
+  @media (hover:hover) and (pointer:fine) and (min-width:641px){
+    *{scrollbar-width:thin;scrollbar-color:rgba(232,176,75,.28) transparent}
+    ::-webkit-scrollbar{width:8px;height:8px}
+    ::-webkit-scrollbar-thumb{background:rgba(232,176,75,.26);border-radius:8px}
+    ::-webkit-scrollbar-track{background:transparent}
+  }
   body{
     background:
       radial-gradient(900px 520px at 50% -10%, rgba(232,176,75,.10), transparent 65%),
@@ -330,6 +336,14 @@
     .quests .qh{margin-bottom:3px}
     .quests li{font-size:11px;line-height:1.45}
     .quests li span.box{margin-top:3px}
+    /* 结算页在矮屏再收一层，尽量一屏 */
+    .notes{gap:2px;margin-bottom:6px}
+    .verdict{margin:7px 0;font-size:12.8px;line-height:1.58}
+    .stats{gap:5px;margin-bottom:6px}
+    .pact{padding:8px 10px}
+    .pact p{font-size:12px;line-height:1.52}
+    .acts{gap:6px;margin-top:7px}
+    .acts .btn{padding:9px 10px}
   }
   @media (max-height:400px){
     .hud{margin-bottom:4px;padding-top:3px;padding-bottom:3px}
@@ -520,7 +534,7 @@
 
     <div class="scene-tag" id="sceneTag">07:20 · 出门前</div>
     <p class="scene" id="sceneText"></p>
-    <div class="opts" id="dayOpts" role="group" aria-label="今天的选择"></div>
+    <div class="opts" id="dayOpts" role="group" aria-label="今天的选择" tabindex="-1"></div>
     <div id="resZone" aria-live="polite"></div>
 
     <div class="quests">
@@ -1217,6 +1231,10 @@ function renderQuests(){
   if(_qh) _qh.textContent = '今日杠杆 · ' + doneCount + ' / ' + S.quests.length;
 }
 
+var _keyMode = false;   // 最近一次输入是否来自键盘：决定要不要迁焦点
+document.addEventListener('pointerdown', function(){ _keyMode = false; }, true);
+document.addEventListener('keydown', function(){ _keyMode = true; }, true);
+
 var _dayBtns = null;
 function ensureDayBtns(n){
   var dl = $('dayOpts');
@@ -1272,7 +1290,9 @@ function renderRound(){
   }
   dl.className = 'opts';
   dl.style.pointerEvents = '';
+  S.lockUntil = performance.now() + 160;   // 回合刚变，挡掉连点/双击的第二下
   renderHUD(); renderQuests();
+  if(_keyMode){ try{ dl.focus({preventScroll:true}); }catch(e){} }
 
 }
 
@@ -1310,6 +1330,7 @@ function choose(opt){
   dl.classList.add('collapsed');
   dl.style.pointerEvents = 'none';
 
+  if(_keyMode){ try{ $('contBtn').focus({preventScroll:true}); }catch(e){} }
   if(S.crashNext) toast('宕机：下一回合所有效果减半');
   else if(r.tagged.length) toast('杠杆完成 · ' + r.tagged[0].slice(0,9) + (r.tagged.length>1 ? ' 等' : ''));
 
@@ -1459,6 +1480,7 @@ $('resZone').addEventListener('click', function(ev){
 $('dayOpts').addEventListener('click', function(ev){
   var b = pickOpt(ev); if(!b) return;
   if($('dayOpts').classList.contains('collapsed')) return;
+  if(performance.now() < (S.lockUntil || 0)) return;   // 刚换回合，忽略余波点击
   var idx = parseInt(b.getAttribute('data-i'), 10);
   if(!VIEW || !VIEW.opts || !VIEW.opts[idx]) return;
   choose(VIEW.opts[idx]);
@@ -1506,6 +1528,7 @@ document.addEventListener('keydown', function(ev){
   if(k.length !== 1 || k < '1' || k > '9') return;
   var i = parseInt(k,10) - 1;
   if($('screen-day').classList.contains('on')){
+    if(performance.now() < (S.lockUntil || 0)) return;
     var b = $('dayOpts').querySelectorAll('.opt')[i];
     if(b && !b.closest('.collapsed')) b.click();
     return;
