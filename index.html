@@ -34,6 +34,9 @@
   button{touch-action:manipulation}
   html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#0a0908}
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body,.opt,.btn,.diff,.mute,.back{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+  .opt,.btn,.diff,.mute,.back,.hud,.quests{-webkit-user-select:none;user-select:none}
+  .screen:focus{outline:none}
   body{
     background:
       radial-gradient(900px 520px at 50% -10%, rgba(232,176,75,.10), transparent 65%),
@@ -428,7 +431,7 @@
 <div class="wrap">
 
   <!-- ===== 开场 ===== -->
-  <section class="screen on" id="screen-intro">
+  <section class="screen on" id="screen-intro" tabindex="-1">
     <div class="kicker">one day · 早上六个选择</div>
     <h1 class="title">一<em>天</em></h1>
     <p class="sub">你用一天改变人生，靠的不是意志力，是设计。<br>现在，先替今天的自己做六个选择。</p>
@@ -463,7 +466,7 @@
   </section>
 
   <!-- ===== 六个选择 ===== -->
-  <section class="screen" id="screen-setup">
+  <section class="screen" id="screen-setup" tabindex="-1">
     <div class="setup-head">
       <span class="head-l"><button class="back" id="backBtn" aria-label="上一步" style="display:none">‹</button><span class="step-no" id="stepNo">01 / 06</span></span>
       <div class="dots" id="dots"></div>
@@ -475,7 +478,7 @@
   </section>
 
   <!-- ===== 白天 ===== -->
-  <section class="screen" id="screen-day">
+  <section class="screen" id="screen-day" tabindex="-1">
     <div class="hud">
       <div class="hud-top">
         <span class="clock" id="hudClock">07:20</span>
@@ -527,7 +530,7 @@
   </section>
 
   <!-- ===== 结算 ===== -->
-  <section class="screen" id="screen-result">
+  <section class="screen" id="screen-result" tabindex="-1">
     <div class="kicker" id="resKicker">结算 · 今天结束</div>
     <div class="grade-row">
       <div class="grade" id="resGrade">B</div>
@@ -739,11 +742,17 @@ function $(id){
   return el;
 }
 function clamp(v){ return Math.max(0, Math.min(100, Math.round(v))); }
+function num(v, d){ return (typeof v === 'number' && isFinite(v)) ? v : d; }
 var _screens = null;
 function show(id){
   if(!_screens || !_screens.length || !_screens[0].isConnected) _screens = document.querySelectorAll('.screen');
   for(var i=0;i<_screens.length;i++) _screens[i].classList.remove('on');
   $(id).classList.add('on');
+  $(id).scrollTop = 0;
+  try{
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    try{ $(id).focus({preventScroll:true}); }catch(e1){ $(id).focus(); }
+  }catch(e){}
   $(id).scrollTop = 0;
 }
 var toastTimer = null;
@@ -1038,7 +1047,7 @@ var VIEW = null;
 
 function startDay(){
   var d = DIFFS[S.diff] || DIFFS.normal;
-  S.energy=d.energy; S.focus=d.focus; S.faith=d.faith; S.know=d.know===undefined?44:d.know; S.knowPushes=0;
+  S.energy=num(d.energy,60); S.focus=num(d.focus,50); S.faith=num(d.faith,35); S.know=num(d.know,44); S.knowPushes=0;
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
   S.combo=0; S.maxCombo=0; S.noise=0; S.crashNext=false; S.crashed=0;
   S.done={}; S.round=0; S.best=null; S.worst=null; S.lastPick=0;
@@ -1208,6 +1217,22 @@ function renderQuests(){
   if(_qh) _qh.textContent = '今日杠杆 · ' + doneCount + ' / ' + S.quests.length;
 }
 
+var _dayBtns = null;
+function ensureDayBtns(n){
+  var dl = $('dayOpts');
+  if(_dayBtns && _dayBtns.length === n && _dayBtns[0].isConnected) return _dayBtns;
+  var html = '';
+  for(var i=0;i<n;i++){
+    html += '<button class="opt" data-i="'+i+'"><div class="row">'
+         +  '<span class="num">' + 'ABC'.charAt(i) + '</span>'
+         +  '<span class="body"><span class="lb"></span></span>'
+         +  '</div></button>';
+  }
+  dl.innerHTML = html;
+  _dayBtns = dl.querySelectorAll('.opt');
+  return _dayBtns;
+}
+
 function renderRound(){
   var r = ROUNDS[S.round];
 
@@ -1239,18 +1264,14 @@ function renderRound(){
   $('sceneText').innerHTML = view.text;
   $('resZone').innerHTML = '';
 
-  var html = '';
-  for(var i=0;i<view.opts.length;i++){
-    html += '<button class="opt" data-i="'+i+'"><div class="row">'
-         +  '<span class="num">' + 'ABC'.charAt(i) + '</span>'
-         +  '<span class="body"><span class="lb">' + esc(view.opts[i].lb) + '</span></span>'
-         +  '</div></button>';
-  }
   S.phase = 'pick';
   var dl = $('dayOpts');
+  var btns = ensureDayBtns(view.opts.length);
+  for(var i2=0;i2<view.opts.length;i2++){
+    btns[i2].querySelector('.lb').textContent = view.opts[i2].lb;
+  }
   dl.className = 'opts';
   dl.style.pointerEvents = '';
-  dl.innerHTML = html;
   renderHUD(); renderQuests();
 
 }
@@ -1294,13 +1315,6 @@ function choose(opt){
 
   renderHUD(); renderQuests();
 
-  $('contBtn').addEventListener('click', function(){
-    if(S.phase !== 'settle') return;       // 连点保护：不许跳回合
-    S.phase = 'move';
-    S.round++;
-    if(S.round >= ROUNDS.length){ finish(); }
-    else { renderRound(); $('screen-day').scrollTop = 0; }
-  });
 }
 
 /* ================= 结算 ================= */
@@ -1432,6 +1446,16 @@ $('opts').addEventListener('click', function(ev){
     advance();
   }
 });
+/* 「继续 / 结束这一天」：全局只绑一次，避免每回合新增监听 */
+$('resZone').addEventListener('click', function(ev){
+  if(!ev.target.closest('#contBtn')) return;
+  if(S.phase !== 'settle') return;         // 连点保护：不许跳回合
+  S.phase = 'move';
+  S.round++;
+  if(S.round >= ROUNDS.length){ finish(); }
+  else { renderRound(); $('screen-day').scrollTop = 0; }
+});
+
 $('dayOpts').addEventListener('click', function(ev){
   var b = pickOpt(ev); if(!b) return;
   if($('dayOpts').classList.contains('collapsed')) return;
