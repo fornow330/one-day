@@ -813,12 +813,12 @@ function renderHist(){
   var h = loadHist();
   if(!h.length){ $('histBox').style.display = 'none'; return; }
   $('histBox').style.display = 'block';
-  $('histDays').textContent = '第 ' + (getDays() + 1) + ' 天';
+  $('histDays').textContent = '第 ' + Math.max(1, getDays()) + ' 天';   // getDays 已含今天，别再 +1
   var html = '';
   for(var i=0;i<Math.min(h.length,3);i++){
     var r = h[i];
     html += '<li><span class="g">' + esc(r.grade) + '</span><span class="d">' + esc(r.date || '—') + '</span>'
-         + '<span class="t">' + esc(r.boss || '—') + '</span><span class="s">' + r.score + '</span></li>';
+         + '<span class="t">' + esc(r.boss || '—') + '</span><span class="s">' + Math.round(r.score) + '</span></li>';
   }
   $('histList').innerHTML = html;
 }
@@ -852,7 +852,21 @@ var STEPS = [
     pick:function(list){ S.quests = list; } }
 ];
 
-var stepIdx = 0, picked = [];
+var stepIdx = 0, picked = [], leverSel = [];   // leverSel：第 6 步的选择要跨步保留
+
+/* 每一步当前已选的索引，用于「返回上一步」时把选择还原出来 */
+function currentPick(st){
+  var out = [];
+  if(stepIdx === 0){ if(S.wake !== null) out.push(S.wake); return out; }
+  if(stepIdx === 1){ if(S.identity){ var i1 = IDENTITIES.indexOf(S.identity); if(i1 >= 0) out.push(i1); } return out; }
+  if(stepIdx === 2){ if(S.anti){ var i2 = ANTIS.indexOf(S.anti); if(i2 >= 0) out.push(i2); } return out; }
+  if(stepIdx === 3){ if(S.goal){ var i3 = GOALS.indexOf(S.goal); if(i3 >= 0) out.push(i3); } return out; }
+  if(stepIdx === 4){ if(S.boss){ var i4 = BOSSES.indexOf(S.boss); if(i4 >= 0) out.push(i4); } return out; }
+  if(stepIdx === 5 && S.quests && S.quests.length){
+    for(var k=0;k<S.quests.length;k++){ var q = QUESTS.indexOf(S.quests[k]); if(q >= 0) out.push(q); }
+  }
+  return out;
+}
 
 function renderStep(){
   var st = STEPS[stepIdx];
@@ -865,15 +879,16 @@ function renderStep(){
   $('qTitle').textContent = st.title;
   $('qHint').textContent = st.hint;
 
-  picked = [];
+  picked = (stepIdx === 5) ? leverSel.slice() : currentPick(st);
   var html = '';
   for(var j=0;j<st.opts.length;j++){
     var o = st.opts[j];
-    html += '<button class="opt" data-i="'+j+'" aria-pressed="false"><div class="row">'
+    var on = picked.indexOf(j) >= 0;
+    html += '<button class="opt' + (on ? ' sel' : '') + '" data-i="'+j+'" aria-pressed="' + (on ? 'true' : 'false') + '"><div class="row">'
          +  '<span class="num">'+('0'+(j+1)).slice(-2)+'</span>'
          +  '<span class="body"><span class="lb">'+esc(o.lb)+'</span>'
          +  (o.ds ? '<span class="ds">'+esc(o.ds)+'</span>' : '')
-         +  '</span></div>' + (st.multi ? '<span class="tick"></span>' : '') + '</button>';
+         +  '</span></div>' + (st.multi ? ('<span class="tick">' + (on ? '✓' : '') + '</span>') : '') + '</button>';
   }
   $('opts').className = 'opts' + (st.multi ? ' grid2' : (st.opts.length >= 6 ? ' dense' : ''));
   $('opts').innerHTML = html;
@@ -1461,6 +1476,7 @@ $('opts').addEventListener('click', function(ev){
     if(pos >= 0){ picked.splice(pos,1); b.classList.remove('sel'); }
     else if(picked.length < st.multi){ picked.push(idx); b.classList.add('sel'); }
     else { toast('最多选 ' + st.multi + ' 个'); return; }
+    leverSel = picked.slice();
     b.querySelector('.tick').textContent = b.classList.contains('sel') ? '✓' : '';
     b.setAttribute('aria-pressed', b.classList.contains('sel') ? 'true' : 'false');
     beep(520,0.05,'sine',0.03);
@@ -1514,7 +1530,7 @@ $('backBtn').addEventListener('click', function(){
 
 $('againBtn').addEventListener('click', function(){ startDay(); });
 $('resetBtn').addEventListener('click', function(){
-  stepIdx = 0; picked = [];
+  stepIdx = 0; picked = []; leverSel = [];
   renderStep();
   show('screen-setup');
 });
