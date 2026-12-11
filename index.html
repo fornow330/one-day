@@ -844,11 +844,20 @@ document.addEventListener('visibilitychange', function(){
     else if(!document.hidden && AC.state === 'suspended' && AC.resume) AC.resume();
   }catch(e){}
 });
+/* 静音状态跟着人走：刷新、下次打开都记住 */
+var SKEY = 'one_day_sound_v1';
+function paintMute(){
+  var b = document.getElementById('muteBtn');
+  document.getElementById('muteIcon').textContent = S.sound ? '🔊' : '🔇';
+  b.setAttribute('aria-pressed', S.sound ? 'true' : 'false');
+  b.setAttribute('aria-label', S.sound ? '关闭音效' : '开启音效');
+}
+try{ if(localStorage.getItem(SKEY) === '0') S.sound = false; }catch(e){}
+paintMute();
 document.getElementById('muteBtn').addEventListener('click', function(){
   S.sound = !S.sound;
-  document.getElementById('muteIcon').textContent = S.sound ? '🔊' : '🔇';
-  this.setAttribute('aria-pressed', S.sound ? 'true' : 'false');
-  this.setAttribute('aria-label', S.sound ? '关闭音效' : '开启音效');
+  try{ localStorage.setItem(SKEY, S.sound ? '1' : '0'); }catch(e){}
+  paintMute();
   if(S.sound) beep(660,0.08,'sine',0.04);
 });
 
@@ -1001,15 +1010,22 @@ function renderFoot(){
   var st = STEPS[stepIdx];
   if(!st.multi) return;
   var ok = picked.length === st.multi;
-  $('setupFoot').innerHTML = '<button class="btn" id="nextStep" ' + (ok?'':'disabled') + '>'
-    + (stepIdx === 5 ? '就这样，开始这一天' : '下一步') + '</button>';
-  $('nextStep').addEventListener('click', function(){
-    var list = [];
-    for(var i=0;i<picked.length;i++) list.push(QUESTS[picked[i]].id);
-    st.pick(list);
-    beep(880,0.12,'sine',0.05);
-    advance();
-  });
+  var label = (stepIdx === 5 ? '就这样，开始这一天' : '下一步');
+  var btn = document.getElementById('nextStep');
+  if(!btn){                                   // 只建一次，之后仅改状态
+    $('setupFoot').innerHTML = '<button class="btn" id="nextStep"></button>';
+    btn = document.getElementById('nextStep');
+    btn.addEventListener('click', function(){
+      if(this.hasAttribute('disabled')) return;
+      var list = [];
+      for(var i=0;i<picked.length;i++) list.push(QUESTS[picked[i]].id);
+      STEPS[stepIdx].pick(list);
+      beep(880,0.12,'sine',0.05);
+      advance();
+    });
+  }
+  if(ok) btn.removeAttribute('disabled'); else btn.setAttribute('disabled','');
+  if(btn.textContent !== label) btn.textContent = label;
 }
 
 function advance(){
