@@ -284,6 +284,10 @@
   /* 键盘焦点可见：统一 amber 描边，深色背景下也看得清 */
   .opt:focus-visible,.btn:focus-visible,.diff:focus-visible,.mute:focus-visible,.back:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 
+  @media (prefers-contrast:more){
+    :root{--line:rgba(232,176,75,.38);--line-soft:rgba(255,255,255,.22);--dim:#c3bbae}
+    .opt,.btn,.diff{border-width:2px}
+  }
   @media (prefers-reduced-motion:reduce){
     .screen.on{animation:none}
     .fill{transition:none}
@@ -810,11 +814,11 @@ var DIFFS = {
 
 /* ================= 状态 ================= */
 var S = {
-  diff:'normal',
+  diff:'normal',   // 启动后由 loadDiff() 覆盖
   energy:60, focus:45, faith:35, know:44, bossHP:100, bossMax:100, knowPushes:0,
   combo:0, maxCombo:0, noise:0, crashNext:false, crashed:0,
   identity:null, goal:null, anti:null, boss:null, wake:null,
-  quests:[], done:{}, round:0, sound:true, lastPick:0, phase:'idle',
+  quests:[], done:{}, round:0, sound:true, phase:'idle',
   best:null, worst:null
 };
 
@@ -858,6 +862,7 @@ document.addEventListener('visibilitychange', function(){
 });
 /* 静音状态跟着人走：刷新、下次打开都记住 */
 var SKEY = 'one_day_sound_v1';
+var DIFKEY = 'one_day_diff_v1';   // 记住上次选的难度
 function paintMute(){
   var b = document.getElementById('muteBtn');
   document.getElementById('muteIcon').textContent = S.sound ? '🔊' : '🔇';
@@ -905,6 +910,13 @@ function findQuest(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id)
 /* ================= 历史记录 ================= */
 var HKEY = 'one_day_history_v2';
 var DKEY = 'one_day_days_v2';
+function loadDiff(){
+  try{
+    var v = localStorage.getItem(DIFKEY);
+    return (v === 'hard' || v === 'normal') ? v : 'normal';
+  }catch(e){ return 'normal'; }
+}
+function saveDiff(v){ try{ localStorage.setItem(DIFKEY, v); }catch(e){} }
 function getDays(){
   try{
     var n = parseInt(localStorage.getItem(DKEY) || '0', 10);
@@ -1217,7 +1229,7 @@ function startDay(){
   S.energy=num(d.energy,60); S.focus=num(d.focus,50); S.faith=num(d.faith,35); S.know=num(d.know,44); S.knowPushes=0;
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
   S.combo=0; S.maxCombo=0; S.noise=0; S.crashNext=false; S.crashed=0;
-  S.done={}; S.round=0; S.best=null; S.worst=null; S.lastPick=0;
+  S.done={}; S.round=0; S.best=null; S.worst=null;
 
   if(S.identity){
     var bb = S.identity.bonus;
@@ -1357,7 +1369,7 @@ function renderHUD(){
   hset('bFaith','x',S.faith / 100);
   hset('bBoss','x',S.bossHP / S.bossMax);
   hset('hudHP','t',S.bossHP + ' / ' + S.bossMax);
-  hset('hudRound','t','回合 ' + Math.min(S.round + 1, ROUNDS.length) + ' / ' + ROUNDS.length);
+  hset('hudRound','t','回合 ' + Math.min(S.round + 1, ROUNDS.length) + ' / ' + ROUNDS.length + (S.diff === 'hard' ? ' · 硬核' : ''));
   // 读屏用户也能听到资源数值
   hset('pbEnergy','a',S.energy); hset('pbEnergy','vt',S.energy + ' / 100');
   hset('pbFocus','a',S.focus); hset('pbFocus','vt',S.focus + ' / 100');
@@ -1450,6 +1462,7 @@ function renderRound(){
   if(zoneEl.firstChild) zoneEl.innerHTML = '';
 
   S.phase = 'pick';
+  var scDay = $('screen-day'); if(scDay && scDay.scrollTop) scDay.scrollTop = 0;
   try{ document.title = '回合 ' + Math.min(S.round + 1, ROUNDS.length) + '/' + ROUNDS.length + ' · 一天'; }catch(e){}
   var dl = $('dayOpts');
   var btns = ensureDayBtns(view.opts.length);
@@ -1675,9 +1688,19 @@ for(var di=0; di<diffBtns.length; di++){
     this.classList.add('on');
     this.setAttribute('aria-pressed','true');
     S.diff = this.getAttribute('data-d');
+    saveDiff(S.diff);
     beep(560,0.06,'sine',0.03);
   });
 }
+/* 记住上次的难度：启动时还原按钮状态 */
+(function(){
+  var d0 = loadDiff(); S.diff = d0;
+  for(var i=0;i<diffBtns.length;i++){
+    var on = diffBtns[i].getAttribute('data-d') === d0;
+    diffBtns[i].classList.toggle('on', on);
+    diffBtns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+})();
 
 $('backBtn').addEventListener('click', function(){
   if(stepIdx <= 0) return;
@@ -1695,6 +1718,12 @@ $('resetBtn').addEventListener('click', function(){
 document.addEventListener('keydown', function(ev){
   var k = ev.key;
   if(ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if(k === ' ' || k === 'Spacebar'){
+    var ae = document.activeElement;
+    if(ae && (ae.tagName === 'BUTTON' || ae.tagName === 'A')) return;   // 交给原生按钮
+    if(S.phase === 'settle'){ ev.preventDefault(); var c0 = $('contBtn'); if(c0) c0.click(); return; }
+    return;
+  }
   if(k === 'Enter'){
     if(S.phase === 'settle'){ var c = $('contBtn'); if(c) c.click(); return; }
     if($('screen-result').classList.contains('on')){ $('againBtn').click(); return; }
