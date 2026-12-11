@@ -281,6 +281,9 @@
     .hud{backdrop-filter:none;background:rgba(10,9,8,.97)}
     .mute{backdrop-filter:none;background:rgba(10,9,8,.9)}
   }
+  /* 键盘焦点可见：统一 amber 描边，深色背景下也看得清 */
+  .opt:focus-visible,.btn:focus-visible,.diff:focus-visible,.mute:focus-visible,.back:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
   @media (prefers-reduced-motion:reduce){
     .screen.on{animation:none}
     .fill{transition:none}
@@ -559,7 +562,7 @@
     </div>
 
     <div class="hist" id="histBox" style="display:none">
-      <div class="hh"><span class="a">你之前的日子</span><span class="b" id="histDays">第 1 天</span></div>
+      <div class="hh"><span class="a">你最近的三次</span><span class="b" id="histDays">第 1 天</span></div>
       <ul id="histList"></ul>
     </div>
 
@@ -1002,7 +1005,7 @@ function renderStep(){
   for(var j=0;j<st.opts.length;j++){
     var o = st.opts[j];
     var on = picked.indexOf(j) >= 0;
-    html += '<button class="opt' + (on ? ' sel' : '') + '" data-i="'+j+'" aria-pressed="' + (on ? 'true' : 'false') + '"><div class="row">'
+    html += '<button class="opt' + (on ? ' sel' : '') + '" data-i="'+j+'" aria-pressed="' + (on ? 'true' : 'false') + '" aria-keyshortcuts="' + (j < 9 ? String(j+1) : 'ABCDEFGH'.charAt(j-9)) + '"><div class="row">'
          +  '<span class="num">'+('0'+(j+1)).slice(-2)+'</span>'
          +  '<span class="body"><span class="lb">'+esc(o.lb)+'</span>'
          +  (o.ds ? '<span class="ds">'+esc(o.ds)+'</span>' : '')
@@ -1397,7 +1400,7 @@ function ensureDayBtns(n){
   if(_dayBtns && _dayBtns.length === n && _dayBtns[0].isConnected) return _dayBtns;
   var html = '';
   for(var i=0;i<n;i++){
-    html += '<button class="opt" data-i="'+i+'"><div class="row">'
+    html += '<button class="opt" data-i="'+i+'" aria-keyshortcuts="' + ('ABC'.charAt(i) || '') + '"><div class="row">'
          +  '<span class="num">' + 'ABC'.charAt(i) + '</span>'
          +  '<span class="body"><span class="lb"></span></span>'
          +  '</div></button>';
@@ -1683,9 +1686,10 @@ $('resetBtn').addEventListener('click', function(){
   show('screen-setup');
 });
 
-/* 键盘：1/2/3 */
+/* 键盘：白天 A/B/C 或 1/2/3；早上数字 1-9 与字母 A-Q */
 document.addEventListener('keydown', function(ev){
   var k = ev.key;
+  if(ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if(k === 'Enter'){
     if(S.phase === 'settle'){ var c = $('contBtn'); if(c) c.click(); return; }
     if($('screen-result').classList.contains('on')){ $('againBtn').click(); return; }
@@ -1693,11 +1697,16 @@ document.addEventListener('keydown', function(ev){
     if($('screen-setup').classList.contains('on') && nx && !nx.hasAttribute('disabled')){ nx.click(); }
     return;
   }
-  if(k.length !== 1 || k < '1' || k > '9') return;
-  var i = parseInt(k,10) - 1;
+  if(k.length !== 1) return;
+  var i = -1;
+  if(k >= '1' && k <= '9') i = k.charCodeAt(0) - 49;
+  else if(/^[a-zA-Z]$/.test(k)) i = 9 + k.toLowerCase().charCodeAt(0) - 97;   // 字母 = 第 10 项起
+  if(i < 0) return;
   if($('screen-day').classList.contains('on')){
     if(performance.now() < (S.lockUntil || 0)) return;
-    var b = $('dayOpts').querySelectorAll('.opt')[i];
+    var dbs = $('dayOpts').querySelectorAll('.opt');
+    var di = (k >= '1' && k <= '9') ? i : (k.toLowerCase().charCodeAt(0) - 97);
+    var b = dbs[di];
     if(b && !b.closest('.collapsed')) b.click();
     return;
   }
