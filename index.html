@@ -469,7 +469,7 @@
 </style>
 </head>
 <body>
-<button class="mute" id="muteBtn" aria-label="声音开关"><span id="muteIcon">🔊</span></button>
+<button class="mute" id="muteBtn" aria-label="关闭音效" aria-pressed="true"><span id="muteIcon">🔊</span></button>
 <div class="wrap">
 
   <!-- ===== 开场 ===== -->
@@ -528,24 +528,24 @@
         <span class="rnd" id="hudRound">回合 1 / 15</span>
       </div>
       <div class="bars">
-        <div class="bar">
+        <div class="bar" id="pbEnergy" role="progressbar" aria-label="精力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70">
           <div class="top"><span class="n">精力</span><span class="v" id="vEnergy">70</span></div>
           <span class="track"><span class="fill energy" id="bEnergy" style="transform:scaleX(0.7)"></span></span>
         </div>
-        <div class="bar">
+        <div class="bar" id="pbFocus" role="progressbar" aria-label="专注" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
           <div class="top"><span class="n">专注</span><span class="v" id="vFocus">50</span></div>
           <span class="track"><span class="fill focus" id="bFocus" style="transform:scaleX(0.5)"></span></span>
         </div>
-        <div class="bar">
+        <div class="bar" id="pbFaith" role="progressbar" aria-label="信念" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40">
           <div class="top"><span class="n">信念</span><span class="v" id="vFaith">40</span></div>
           <span class="track"><span class="fill faith" id="bFaith" style="transform:scaleX(0.4)"></span></span>
         </div>
       </div>
-      <div class="knowrow">
+      <div class="knowrow" id="pbKnow" role="progressbar" aria-label="知行合一" aria-valuemin="0" aria-valuemax="100" aria-valuenow="42">
         <div class="top"><span class="n">知行合一</span><span class="v" id="vKnow">42%</span></div>
         <span class="track"><span class="fill know" id="bKnow" style="transform:scaleX(0.42)"></span></span>
       </div>
-      <div class="bossbar">
+      <div class="bossbar" id="pbBoss" role="progressbar" aria-label="BOSS 剩余血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
         <div class="top"><span class="name" id="hudBoss">BOSS</span><span class="hp" id="hudHP">100 / 100</span></div>
         <span class="track"><span class="fill boss" id="bBoss" style="transform:scaleX(1.0)"></span></span>
       </div>
@@ -787,6 +787,8 @@ document.addEventListener('visibilitychange', function(){
 document.getElementById('muteBtn').addEventListener('click', function(){
   S.sound = !S.sound;
   document.getElementById('muteIcon').textContent = S.sound ? '🔊' : '🔇';
+  this.setAttribute('aria-pressed', S.sound ? 'true' : 'false');
+  this.setAttribute('aria-label', S.sound ? '关闭音效' : '开启音效');
   if(S.sound) beep(660,0.08,'sine',0.04);
 });
 
@@ -1245,6 +1247,7 @@ function hset(id, prop, val){
   if(!el) return;
   if(prop === 't') el.textContent = val;
   else if(prop === 'x') el.style.transform = 'scaleX(' + val + ')';
+  else if(prop === 'a') el.setAttribute('aria-valuenow', val);
   else el.className = val;
 }
 function renderHUD(){
@@ -1259,6 +1262,12 @@ function renderHUD(){
   hset('bBoss','x',S.bossHP / S.bossMax);
   hset('hudHP','t',S.bossHP + ' / ' + S.bossMax);
   hset('hudRound','t','回合 ' + Math.min(S.round + 1, ROUNDS.length) + ' / ' + ROUNDS.length);
+  // 读屏用户也能听到资源数值
+  hset('pbEnergy','a',S.energy);
+  hset('pbFocus','a',S.focus);
+  hset('pbFaith','a',S.faith);
+  hset('pbKnow','a',S.know);
+  hset('pbBoss','a',S.bossHP);
 
   hset('buffFlow','c','buff flow' + (S.focus >= 85 ? ' on' : ''));
   hset('buffCombo','c','buff combo' + (S.combo >= 2 ? ' on' : ''));
@@ -1601,7 +1610,9 @@ document.addEventListener('keydown', function(ev){
   }
 });
 
-renderHist();
+/* 首屏先出画面，历史记录等浏览器空闲再渲染 */
+if(window.requestIdleCallback) requestIdleCallback(renderHist, { timeout: 600 });
+else setTimeout(renderHist, 80);
 </script>
 </body>
 </html>
