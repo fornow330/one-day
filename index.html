@@ -648,7 +648,7 @@
   <section class="screen" id="screen-result" tabindex="-1">
     <div class="kicker" id="resKicker">结算 · 今天结束</div>
     <div class="grade-row">
-      <div class="grade" id="resGrade">B</div>
+      <div class="grade" id="resGrade" role="status" aria-live="polite">B</div>
       <div class="grade-sub">
         <span class="t1" id="resTitle">专注的手艺人</span>
         <span class="t2" id="resScore">得分 63 / 100</span>
@@ -887,7 +887,6 @@ function show(id){
   if(!_screens || !_screens.length || !_screens[0].isConnected) _screens = document.querySelectorAll('.screen');
   for(var i=0;i<_screens.length;i++) _screens[i].classList.remove('on');
   $(id).classList.add('on');
-  $(id).scrollTop = 0;
   try{
     if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
     try{ $(id).focus({preventScroll:true}); }catch(e1){ $(id).focus(); }
@@ -938,8 +937,9 @@ function renderHist(){
   var html = '';
   for(var i=0;i<Math.min(h.length,3);i++){
     var r = h[i];
-    html += '<li><span class="g">' + esc(r.grade) + '</span><span class="d">' + esc(r.date || '—') + '</span>'
-         + '<span class="t">' + esc(r.boss || '—') + '</span><span class="s">' + Math.round(r.score) + '</span></li>';
+    var sc = Math.round(num(r.score, 0));
+    html += '<li><span class="g">' + esc(r.grade || '—') + '</span><span class="d">' + esc(r.date || '—') + '</span>'
+         + '<span class="t">' + esc(r.boss || '—') + '</span><span class="s">' + (isFinite(sc) ? sc : '—') + '</span></li>';
   }
   $('histList').innerHTML = html;
 }
@@ -990,7 +990,9 @@ function currentPick(st){
 }
 
 function renderStep(){
+  if(!(stepIdx >= 0 && stepIdx < STEPS.length)) stepIdx = 0;   // 越界兜底
   var st = STEPS[stepIdx];
+  if(!st || !st.opts || !st.opts.length) return;
   $('stepNo').textContent = ('0'+(stepIdx+1)).slice(-2) + ' / 06';
   var bk = $('backBtn');
   bk.style.display = stepIdx > 0 ? 'inline-block' : 'none';
@@ -1341,6 +1343,7 @@ function hset(id, prop, val){
   if(prop === 't') el.textContent = val;
   else if(prop === 'x') el.style.transform = 'scaleX(' + val + ')';
   else if(prop === 'a') el.setAttribute('aria-valuenow', val);
+  else if(prop === 'vt') el.setAttribute('aria-valuetext', val);
   else el.className = val;
 }
 function renderHUD(){
@@ -1356,11 +1359,11 @@ function renderHUD(){
   hset('hudHP','t',S.bossHP + ' / ' + S.bossMax);
   hset('hudRound','t','回合 ' + Math.min(S.round + 1, ROUNDS.length) + ' / ' + ROUNDS.length);
   // 读屏用户也能听到资源数值
-  hset('pbEnergy','a',S.energy);
-  hset('pbFocus','a',S.focus);
-  hset('pbFaith','a',S.faith);
-  hset('pbKnow','a',S.know);
-  hset('pbBoss','a',S.bossHP);
+  hset('pbEnergy','a',S.energy); hset('pbEnergy','vt',S.energy + ' / 100');
+  hset('pbFocus','a',S.focus); hset('pbFocus','vt',S.focus + ' / 100');
+  hset('pbFaith','a',S.faith); hset('pbFaith','vt',S.faith + ' / 100');
+  hset('pbKnow','a',S.know); hset('pbKnow','vt',S.know + ' / 100');
+  hset('pbBoss','a',S.bossHP); hset('pbBoss','vt',S.bossHP + ' / ' + S.bossMax);
 
   hset('buffFlow','c','buff flow' + (S.focus >= 85 ? ' on' : ''));
   hset('buffCombo','c','buff combo' + (S.combo >= 2 ? ' on' : ''));
@@ -1447,6 +1450,7 @@ function renderRound(){
   if(zoneEl.firstChild) zoneEl.innerHTML = '';
 
   S.phase = 'pick';
+  try{ document.title = '回合 ' + Math.min(S.round + 1, ROUNDS.length) + '/' + ROUNDS.length + ' · 一天'; }catch(e){}
   var dl = $('dayOpts');
   var btns = ensureDayBtns(view.opts.length);
   for(var i2=0;i2<view.opts.length;i2++){
@@ -1454,7 +1458,7 @@ function renderRound(){
   }
   if(dl.className !== 'opts') dl.className = 'opts';
   if(dl.style.pointerEvents) dl.style.pointerEvents = '';
-  S.lockUntil = performance.now() + 160;   // 回合刚变，挡掉连点/双击的第二下
+  S.lockUntil = performance.now() + 130;   // 回合刚变，挡掉连点/双击的第二下
   renderHUD(); renderQuests();
   if(_keyMode){ try{ dl.focus({preventScroll:true}); }catch(e){} }
 
@@ -1505,6 +1509,7 @@ function choose(opt){
 /* ================= 结算 ================= */
 function finish(){
   if(S.phase === 'result') return;          // 连点保护：结算只跑一次
+  try{ document.title = '结算 · 一天'; }catch(e){}
   S.phase = 'result';
   // 任何一处数据异常都不该让玩家卡在最后一步
   try{ renderResult(); }
