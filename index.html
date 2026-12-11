@@ -731,8 +731,8 @@ var CRISES = [
 ];
 
 var DIFFS = {
-  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:100, decay:5, cost:1.0},
-  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:105, decay:6, cost:1.10}
+  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:100, decay:4, cost:1.0,  dmg:3.2},
+  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:105, decay:5, cost:1.10, dmg:4.2}
 };
 
 /* ================= 状态 ================= */
@@ -1179,7 +1179,7 @@ function applyE(e, tags, kind){
 
   // 知行合一：做了才涨，只想不做会掉
   var dk = 0;
-  var steady = (S.focus >= 40 && S.energy > 12);
+  var steady = (before.f >= 40 && before.e > 12);
   if(kind === 'push'){
     S.knowPushes++;
     if(steady) dk = 8 + (pid === 'knowdo' ? 3 : 0) + (S.knowPushes >= 3 ? 2 : 0);
@@ -1198,7 +1198,8 @@ function applyE(e, tags, kind){
   // 伤害
   var dmg = 0;
   if(e.boss){
-    var ff = 0.10 + Math.pow(Math.max(0,S.focus)/100, 1.5) * 1.7;
+    // 用行动前的专注算伤害：高投入选项不会把这一步的力度先削弱
+    var ff = 0.20 + Math.pow(Math.max(0,before.f)/100, 1.5) * 1.55;
     if(S.know >= 78) ff *= 1.18;
     else if(S.know <= 32) ff *= 0.78;
     if(pid === 'knowdo' && S.know >= 70) ff *= 1.10;
@@ -1206,7 +1207,7 @@ function applyE(e, tags, kind){
     ff *= (1 - Math.min(0.30, S.noise * 0.10));
     if(S.energy <= 15) ff *= 0.6;
     if(crashedNow) ff *= 0.5;
-    dmg = Math.round(e.boss * ff * 1.32);
+    dmg = Math.round(e.boss * ff * (diff.dmg || 3.2));
     if(S.combo >= 3 && S.focus >= 60) dmg += Math.min(8, S.combo * 2);
   }
 
