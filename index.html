@@ -931,7 +931,7 @@ function renderHist(){
   var h = loadHist();
   if(!h.length){ $('histBox').style.display = 'none'; return; }
   $('histBox').style.display = 'block';
-  $('histDays').textContent = '第 ' + Math.max(1, getDays()) + ' 天';   // getDays 已含今天，别再 +1
+  $('histDays').textContent = '累计 ' + Math.max(1, getDays()) + ' 局';   // getDays 已含今天，别再 +1
   var html = '';
   for(var i=0;i<Math.min(h.length,3);i++){
     var r = h[i];
@@ -1207,6 +1207,7 @@ var ROUNDS = [];
 var VIEW = null;
 
 function startDay(){
+  S.resultSaved = false;
   var d = DIFFS[S.diff] || DIFFS.normal;
   S.energy=num(d.energy,60); S.focus=num(d.focus,50); S.faith=num(d.faith,35); S.know=num(d.know,44); S.knowPushes=0;
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
@@ -1407,7 +1408,8 @@ function ensureDayBtns(n){
 }
 
 function renderRound(){
-  var r = ROUNDS[S.round];
+  var r = ROUNDS[S.round] || ROUNDS[ROUNDS.length - 1] || {time:'--:--', tag:'', text:'', opts:[]};
+  if(!r.opts || !r.opts.length){ finish(); return; }
 
   // 回合开始：注意力自然流失
   if(S.round > 0){
@@ -1592,11 +1594,15 @@ function renderResult(){
     ? '「你不是在追求一个模糊的目标，你是在逃离一个具体的噩梦。」——今天你两边都用上了。'
     : '「改变不需要一年，需要一个不再被切碎的早晨。」';
 
-  var dayNo = bumpDays();
-  var now = new Date();
-  var date = (now.getMonth()+1) + '/' + now.getDate();
-  saveHist({date:date, grade:grade, score:score, boss:S.boss.name, done:doneN, know:S.know});
-  $('resKicker').textContent = '结算 · 第 ' + dayNo + ' 天';
+  var dayNo;
+  if(S.resultSaved){ dayNo = S.lastDayNo; }
+  else{
+    dayNo = bumpDays(); S.resultSaved = true; S.lastDayNo = dayNo;
+    var now = new Date();
+    var date = (now.getMonth()+1) + '/' + now.getDate();
+    saveHist({date:date, grade:grade, score:score, boss:S.boss.name, done:doneN, know:S.know});
+  }
+  $('resKicker').textContent = '结算 · 累计第 ' + dayNo + ' 局';
   renderHist();
 }
 
