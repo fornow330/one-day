@@ -542,6 +542,7 @@
     #screen-result .acts{gap:5px;margin-top:4px}
     #screen-result .acts .btn{padding:6px 10px;font-size:11.5px}
   }
+
 </style>
 </head>
 <body>
@@ -566,7 +567,7 @@
     </div>
 
     <div class="hist" id="histBox" style="display:none">
-      <div class="hh"><span class="a">你最近的三次</span><span class="b" id="histDays">第 1 天</span></div>
+      <div class="hh"><span class="a">你最近的三次</span><span class="b" id="histDays">累计 1 局</span></div>
       <ul id="histList"></ul>
     </div>
 
@@ -684,6 +685,7 @@
 
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0a0908;color:#f2ece1;font-size:15px;line-height:1.7;text-align:center">这个小工具需要开启 JavaScript 才能运行。</div></noscript>
 
 <script>
 /* ================= 数据 ================= */
@@ -1003,21 +1005,22 @@ function currentPick(st){
 
 var _dots = null;
 function ensureDots(){
-  if(_dots && _dots.length === 6 && _dots[0].isConnected) return _dots;
+  var n = STEPS.length || 6;
+  if(_dots && _dots.length === n && _dots[0].isConnected) return _dots;
   var box = $('dots'); if(!box) return [];
   box.innerHTML = ''; _dots = [];
-  for(var i=0;i<6;i++){ var d = document.createElement('i'); box.appendChild(d); _dots.push(d); }
+  for(var i=0;i<n;i++){ var d = document.createElement('i'); box.appendChild(d); _dots.push(d); }
   return _dots;
 }
 function renderStep(){
   if(!(stepIdx >= 0 && stepIdx < STEPS.length)) stepIdx = 0;   // 越界兜底
   var st = STEPS[stepIdx];
   if(!st || !st.opts || !st.opts.length) return;
-  $('stepNo').textContent = ('0'+(stepIdx+1)).slice(-2) + ' / 06';
+  $('stepNo').textContent = ('0'+(stepIdx+1)).slice(-2) + ' / ' + ('0'+STEPS.length).slice(-2);
   var bk = $('backBtn');
   bk.style.display = stepIdx > 0 ? 'inline-block' : 'none';
   var dotEls = ensureDots();
-  for(var i=0;i<6;i++) dotEls[i].className = (i<stepIdx?'done':(i===stepIdx?'cur':''));
+  for(var i=0;i<dotEls.length;i++) dotEls[i].className = (i<stepIdx?'done':(i===stepIdx?'cur':''));
   $('qTitle').textContent = st.title;
   $('qHint').textContent = st.hint;
 
@@ -1059,6 +1062,8 @@ function renderFoot(){
   }
   if(ok) btn.removeAttribute('disabled'); else btn.setAttribute('disabled','');
   if(btn.textContent !== label) btn.textContent = label;
+  var tip = stepIdx === 5 ? '键盘：1–9 选前九张，A–H 选后八张' : '';
+  if((btn.getAttribute('title') || '') !== tip){ if(tip) btn.setAttribute('title', tip); else btn.removeAttribute('title'); }
 }
 
 function advance(){
@@ -1167,7 +1172,7 @@ function buildRounds(){
     { time:'15:40', tag:'低谷',
       text:'你开始怀疑「<b>'+esc(g.short)+'</b>」。进度看起来太小了，小到像没发生。',
       opts:[
-        {lb:'把「'+esc(a.short)+'」在脑子里放十秒，然后硬撑四十分钟', kind:'push', e:{energy:-18,boss:13,faith:10}, tags:['hard'],
+        {lb:'把「'+a.short+'」在脑子里放十秒，然后硬撑四十分钟'   /* lb 走 textContent，不能再 esc，否则双重转义 */, kind:'push', e:{energy:-18,boss:13,faith:10}, tags:['hard'],
          res:'恐惧比愿望更好用。你带着一点怒气，打掉了今天最难的那格血。'},
         {lb:'关掉电脑，睡二十分钟', kind:'rest', e:{energy:16,focus:6}, tags:[],
          res:'醒来时世界没变，但你重新能看清楚了。'},
@@ -1382,7 +1387,7 @@ function renderHUD(){
   hset('pbFocus','a',S.focus); hset('pbFocus','vt',S.focus + ' / 100');
   hset('pbFaith','a',S.faith); hset('pbFaith','vt',S.faith + ' / 100');
   hset('pbKnow','a',S.know); hset('pbKnow','vt',S.know + ' / 100');
-  hset('pbBoss','a',S.bossHP); hset('pbBoss','vt',S.bossHP + ' / ' + S.bossMax);
+  hset('pbBoss','a',Math.round(100 * S.bossHP / (S.bossMax || 100))); hset('pbBoss','vt',S.bossHP + ' / ' + S.bossMax);
 
   hset('buffFlow','c','buff flow' + (S.focus >= 85 ? ' on' : ''));
   hset('buffCombo','c','buff combo' + (S.combo >= 2 ? ' on' : ''));
@@ -1730,6 +1735,10 @@ document.addEventListener('keydown', function(ev){
     var ae = document.activeElement;
     if(ae && (ae.tagName === 'BUTTON' || ae.tagName === 'A')) return;   // 交给原生按钮
     if(S.phase === 'settle'){ ev.preventDefault(); var c0 = $('contBtn'); if(c0) c0.click(); return; }
+    if($('screen-setup').classList.contains('on')){
+      var nx0 = $('nextStep');
+      if(nx0 && !nx0.hasAttribute('disabled')){ ev.preventDefault(); nx0.click(); }
+    }
     return;
   }
   if(k === 'Enter'){
