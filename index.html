@@ -3,8 +3,7 @@
   一天 · 早上六个选择，然后开始
   Copyright (C) 2026 fornow330
   SPDX-License-Identifier: GPL-3.0-or-later
-  源码：https://github.com/fornow330/one-day
-  本文件即完整源码：单文件、零依赖、无构建。可自由学习、修改、再分发；
+  源码：https://github.com/fornow330/one-day  本文件即完整源码：单文件、零依赖、无构建。可自由学习、修改、再分发；
   再分发衍生作品时须同样以 GPL-3.0 开放源码并保留本声明。
 -->
 <html lang="zh-CN">
@@ -837,6 +836,7 @@ function beep(freq, dur, type, vol){
   if(!S.sound) return;
   try{
     if(!AC) initAudio();
+    if(!AC) return;
     if(AC.state === 'suspended' && AC.resume){ var pr = AC.resume(); if(pr && pr.catch) pr.catch(function(){}); }
     var o = AC.createOscillator(), g = AC.createGain();
     o.type = type || 'sine'; o.frequency.value = freq;
@@ -887,7 +887,8 @@ var _screens = null;
 function show(id){
   if(!_screens || !_screens.length || !_screens[0].isConnected) _screens = document.querySelectorAll('.screen');
   for(var i=0;i<_screens.length;i++) _screens[i].classList.remove('on');
-  $(id).classList.add('on');
+  var tgt = $(id); if(!tgt) return;
+  tgt.classList.add('on');
   try{
     if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
     try{ $(id).focus({preventScroll:true}); }catch(e1){ $(id).focus(); }
@@ -902,6 +903,7 @@ function toast(msg){
 }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function findQuest(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return i; return 0; }
+function qById(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return QUESTS[i]; return null; }
 
 /* ================= 历史记录 ================= */
 var HKEY = 'one_day_history_v2';
@@ -1333,7 +1335,7 @@ function applyE(e, tags, kind){
       S.done[t] = true;
       S.faith = clamp(S.faith + 5);
       dmg += (pid === 'close') ? 9 : 5;
-      tagged.push(QUESTS[findQuest(t)].t);
+      var qc = qById(t); if(qc) tagged.push(qc.t);
     }
   }
   S.bossHP = Math.max(0, S.bossHP - dmg);
@@ -1403,7 +1405,8 @@ function renderQuests(){
   _qKey = key;
   var doneCount = 0, html = '';
   for(var i=0;i<S.quests.length;i++){
-    var id = S.quests[i], q = QUESTS[findQuest(id)], d = !!S.done[id];
+    var id = S.quests[i], q = qById(id), d = !!S.done[id];
+    if(!q) continue;
     if(d) doneCount++;
     html += '<li class="' + (d?'done':'') + '"><span class="box">' + (d?'✓':'') + '</span><span class="tx">' + esc(q.t) + '</span></li>';
   }
@@ -1679,7 +1682,7 @@ $('resZone').addEventListener('click', function(ev){
   S.phase = 'move';
   S.round++;
   if(S.round >= ROUNDS.length){ finish(); }
-  else { renderRound(); $('screen-day').scrollTop = 0; }
+  else { renderRound(); }
 });
 
 $('dayOpts').addEventListener('click', function(ev){
