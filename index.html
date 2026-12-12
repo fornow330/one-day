@@ -588,7 +588,7 @@
   <section class="screen" id="screen-setup" tabindex="-1">
     <div class="setup-head">
       <span class="head-l"><button class="back" id="backBtn" aria-label="上一步" style="display:none">‹</button><span class="step-no" id="stepNo">01 / 06</span></span>
-      <div class="dots" id="dots"></div>
+      <div class="dots" id="dots" aria-hidden="true"></div>
     </div>
     <h2 class="q" id="qTitle"></h2>
     <p class="hint" id="qHint"></p>
@@ -835,8 +835,8 @@ function initAudio(){
   }catch(e){ AC = null; }
   return AC;
 }
-document.addEventListener('pointerdown', initAudio, { once: true, passive: true });
-document.addEventListener('keydown', initAudio, { once: true });
+document.addEventListener('pointerdown', function(){ if(S.sound) initAudio(); }, { once: true, passive: true });
+document.addEventListener('keydown', function(){ if(S.sound) initAudio(); }, { once: true });
 function beep(freq, dur, type, vol){
   if(!S.sound) return;
   try{
@@ -1001,6 +1001,14 @@ function currentPick(st){
   return out;
 }
 
+var _dots = null;
+function ensureDots(){
+  if(_dots && _dots.length === 6 && _dots[0].isConnected) return _dots;
+  var box = $('dots'); if(!box) return [];
+  box.innerHTML = ''; _dots = [];
+  for(var i=0;i<6;i++){ var d = document.createElement('i'); box.appendChild(d); _dots.push(d); }
+  return _dots;
+}
 function renderStep(){
   if(!(stepIdx >= 0 && stepIdx < STEPS.length)) stepIdx = 0;   // 越界兜底
   var st = STEPS[stepIdx];
@@ -1008,9 +1016,8 @@ function renderStep(){
   $('stepNo').textContent = ('0'+(stepIdx+1)).slice(-2) + ' / 06';
   var bk = $('backBtn');
   bk.style.display = stepIdx > 0 ? 'inline-block' : 'none';
-  var dots = '';
-  for(var i=0;i<6;i++) dots += '<i class="' + (i<stepIdx?'done':(i===stepIdx?'cur':'')) + '"></i>';
-  $('dots').innerHTML = dots;
+  var dotEls = ensureDots();
+  for(var i=0;i<6;i++) dotEls[i].className = (i<stepIdx?'done':(i===stepIdx?'cur':''));
   $('qTitle').textContent = st.title;
   $('qHint').textContent = st.hint;
 
@@ -1240,7 +1247,7 @@ function startDay(){
   if(S.wake !== null && WAKE_OPTS[S.wake]) applyE(WAKE_OPTS[S.wake].e, [], 'wake');
 
   ROUNDS = buildRounds();
-  $('hudBoss').textContent = 'BOSS · ' + S.boss.name;
+  $('hudBoss').textContent = 'BOSS · ' + ((S.boss && S.boss.name) || '未设定');
   show('screen-day');
   $('screen-day').scrollTop = 0;
   renderRound();
@@ -1621,7 +1628,7 @@ function renderResult(){
     dayNo = bumpDays(); S.resultSaved = true; S.lastDayNo = dayNo;
     var now = new Date();
     var date = (now.getMonth()+1) + '/' + now.getDate();
-    saveHist({date:date, grade:grade, score:score, boss:S.boss.name, done:doneN, know:S.know});
+    saveHist({date:date, grade:grade, score:score, boss:(S.boss && S.boss.name) || '—', done:doneN, know:S.know});
   }
   $('resKicker').textContent = '结算 · 累计第 ' + dayNo + ' 局';
   renderHist();
@@ -1677,6 +1684,7 @@ $('dayOpts').addEventListener('click', function(ev){
 $('startBtn').addEventListener('click', function(){
   beep(760,0.1,'sine',0.05);
   stepIdx = 0;
+  picked = []; leverSel = [];   // 全新一轮，不沿用上一局的勾选
   renderStep();
   show('screen-setup');
 });
@@ -1711,7 +1719,7 @@ $('againBtn').addEventListener('click', function(){ startDay(); });
 $('resetBtn').addEventListener('click', function(){
   stepIdx = 0; picked = []; leverSel = [];
   renderStep();
-  show('screen-setup');
+  show('screen-intro');   // 回开场页：难度只在这里能改，别让玩家开局后锁死
 });
 
 /* 键盘：白天 A/B/C 或 1/2/3；早上数字 1-9 与字母 A-Q */
