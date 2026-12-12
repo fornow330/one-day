@@ -883,11 +883,19 @@ function $(id){
 function clamp(v){ return Math.max(0, Math.min(100, Math.round(v))); }
 function num(v, d){ return (typeof v === 'number' && isFinite(v)) ? v : d; }
 var _screens = null;
+/* 每个屏对应一句标签页标题：切屏时同步，避免回到开场页还挂着上一局的「回合 15/15」 */
+var TITLES = {
+  'screen-intro':  '一天 · 早上六个选择',
+  'screen-setup':  '六个选择 · 一天',
+  'screen-day':    '一天 · 今天',
+  'screen-result': '结算 · 一天'
+};
 function show(id){
   if(!_screens || !_screens.length || !_screens[0].isConnected) _screens = document.querySelectorAll('.screen');
   for(var i=0;i<_screens.length;i++) _screens[i].classList.remove('on');
   var tgt = $(id); if(!tgt) return;
   tgt.classList.add('on');
+  if(TITLES[id]) { try{ document.title = TITLES[id]; }catch(e0){} }
   try{
     if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
     try{ $(id).focus({preventScroll:true}); }catch(e1){ $(id).focus(); }
