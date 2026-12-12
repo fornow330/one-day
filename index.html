@@ -7,12 +7,6 @@
   本文件即完整源码：单文件、零依赖、无构建。可自由学习、修改、再分发；
   再分发衍生作品时须同样以 GPL-3.0 开放源码并保留本声明。
 -->
-<!--
-  一天 · 早上六个选择，然后开始
-  Copyright (C) 2026 fornow330
-  SPDX-License-Identifier: GPL-3.0-or-later
-  源码：https://github.com/fornow330/one-day
--->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -1024,7 +1018,7 @@ function renderStep(){
   $('qTitle').textContent = st.title;
   $('qHint').textContent = st.hint;
 
-  picked = (stepIdx === 5) ? leverSel.slice() : currentPick(st);
+  picked = (stepIdx === STEPS.length - 1) ? leverSel.slice() : currentPick(st);
   var html = '';
   for(var j=0;j<st.opts.length;j++){
     var o = st.opts[j];
@@ -1046,7 +1040,7 @@ function renderFoot(){
   var st = STEPS[stepIdx];
   if(!st.multi) return;
   var ok = picked.length === st.multi;
-  var label = (stepIdx === 5 ? '就这样，开始这一天' : '下一步');
+  var label = (stepIdx === STEPS.length - 1 ? '就这样，开始这一天' : '下一步');
   var btn = document.getElementById('nextStep');
   if(!btn){                                   // 只建一次，之后仅改状态
     $('setupFoot').innerHTML = '<button class="btn" id="nextStep"></button>';
@@ -1062,7 +1056,7 @@ function renderFoot(){
   }
   if(ok) btn.removeAttribute('disabled'); else btn.setAttribute('disabled','');
   if(btn.textContent !== label) btn.textContent = label;
-  var tip = stepIdx === 5 ? '键盘：1–9 选前九张，A–H 选后八张' : '';
+  var tip = stepIdx === STEPS.length - 1 ? '键盘：1–9 选前九张，A–H 选后八张' : '';
   if((btn.getAttribute('title') || '') !== tip){ if(tip) btn.setAttribute('title', tip); else btn.removeAttribute('title'); }
 }
 
@@ -1237,6 +1231,7 @@ var VIEW = null;
 
 function startDay(){
   S.resultSaved = false;
+  S.settled = null;
   var d = DIFFS[S.diff] || DIFFS.normal;
   S.energy=num(d.energy,60); S.focus=num(d.focus,50); S.faith=num(d.faith,35); S.know=num(d.know,44); S.knowPushes=0;
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
@@ -1427,8 +1422,9 @@ function ensureDayBtns(n){
   if(_dayBtns && _dayBtns.length === n && _dayBtns[0].isConnected) return _dayBtns;
   var html = '';
   for(var i=0;i<n;i++){
-    html += '<button class="opt" data-i="'+i+'" aria-keyshortcuts="' + ('ABC'.charAt(i) || '') + '"><div class="row">'
-         +  '<span class="num">' + 'ABC'.charAt(i) + '</span>'
+    var ltr = 'ABCDEF'.charAt(i);
+    html += '<button class="opt" data-i="'+i+'" aria-keyshortcuts="' + ltr + '"><div class="row">'
+         +  '<span class="num">' + ltr + '</span>'
          +  '<span class="body"><span class="lb"></span></span>'
          +  '</div></button>';
   }
@@ -1543,7 +1539,7 @@ function finish(){
   show('screen-result');
 }
 
-function renderResult(){
+function computeResult(){
   // 兜底：数据缺一块也让结算完整跑完
   S.boss = S.boss || BOSSES[0];
   S.anti = S.anti || ANTIS[0];
@@ -1603,37 +1599,46 @@ function renderResult(){
     grade = 'D'; title = '今天没有开始';
     verdict = '你的一天被切成了碎片，BOSS 还在原地。别急着自责——明天开局第一个动作，就是「<b>' + esc(S.boss.first) + '</b>」。';
   }
-
-  $('resGrade').textContent = grade;
-  $('resTitle').textContent = title;
-  $('resScore').textContent = ((DIFFS[S.diff] || DIFFS.normal).label) + ' · 得分 ' + score + ' / 100'
-    + (S.bossHP === 0 ? ' · 通关' : '');
   if(questDmg > 0) verdict += '<br><br><b>三个杠杆全部命中</b>——收尾时 BOSS 额外掉了一格血。';
-  $('resVerdict').innerHTML = verdict;
-  $('sBoss').innerHTML = progress + '<small>%</small>';
-  $('sQuest').innerHTML = doneN + '<small>/' + total + '</small>';
+
+  return {grade:grade, title:title, verdict:verdict, score:score, total:total, doneN:doneN,
+          progress:progress, questDmg:questDmg, finalBlow:finalBlow, knowTxt:knowTxt};
+}
+
+function renderResult(){
+  // 结算数据只算一次：重复调用不会再把 BOSS 多扣一遍血，也不会重复记账
+  if(!S.settled) S.settled = computeResult();
+  var R = S.settled;
+
+  $('resGrade').textContent = R.grade;
+  $('resTitle').textContent = R.title;
+  $('resScore').textContent = ((DIFFS[S.diff] || DIFFS.normal).label) + ' · 得分 ' + R.score + ' / 100'
+    + (S.bossHP === 0 ? ' · 通关' : '');
+  $('resVerdict').innerHTML = R.verdict;
+  $('sBoss').innerHTML = R.progress + '<small>%</small>';
+  $('sQuest').innerHTML = R.doneN + '<small>/' + R.total + '</small>';
   $('sCombo').innerHTML = S.maxCombo + '<small>连</small>';
   $('resBest').innerHTML = S.best ? '<b>' + esc(S.best.t) + '</b>' : '今天没有一步是往前推的。';
   $('resWorst').innerHTML = S.worst ? '<b>' + esc(S.worst.t) + '</b>' : '没有明显让步——这是好事。';
-  $('resKnow').textContent = knowTxt;
+  $('resKnow').textContent = R.knowTxt;
 
   $('pFirst').textContent = S.boss.first;
   $('pAnti').textContent = S.anti.short;
-  $('pQuest').innerHTML = doneN >= 2
-    ? '今天已经勾掉 ' + doneN + ' 张杠杆。明天只留<b>两张</b>，做完再加。'
-    : '今天的杠杆只勾了 ' + doneN + ' 张。明天从<b>一张</b>开始——一张做满，胜过三张摆着。';
+  $('pQuest').innerHTML = R.doneN >= 2
+    ? '今天已经勾掉 ' + R.doneN + ' 张杠杆。明天只留<b>两张</b>，做完再加。'
+    : '今天的杠杆只勾了 ' + R.doneN + ' 张。明天从<b>一张</b>开始——一张做满，胜过三张摆着。';
 
   $('resQuote').textContent = S.faith >= 60
     ? '「你不是在追求一个模糊的目标，你是在逃离一个具体的噩梦。」——今天你两边都用上了。'
-    : '「改变不需要一年，需要一个不再被切碎的早晨。」';
+    : '「改变不需要一年，需要一个不被切碎的早晨。」';
 
   var dayNo;
-  if(S.resultSaved){ dayNo = S.lastDayNo; }
+  if(S.resultSaved){ dayNo = S.lastDayNo || Math.max(1, getDays()); }
   else{
     dayNo = bumpDays(); S.resultSaved = true; S.lastDayNo = dayNo;
     var now = new Date();
     var date = (now.getMonth()+1) + '/' + now.getDate();
-    saveHist({date:date, grade:grade, score:score, boss:(S.boss && S.boss.name) || '—', done:doneN, know:S.know});
+    saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN, know:S.know});
   }
   $('resKicker').textContent = '结算 · 累计第 ' + dayNo + ' 局';
   renderHist();
@@ -1743,6 +1748,8 @@ document.addEventListener('keydown', function(ev){
   }
   if(k === 'Enter'){
     if(S.phase === 'settle'){ var c = $('contBtn'); if(c) c.click(); return; }
+    var ae2 = document.activeElement;
+    if(ae2 && ae2.tagName === 'BUTTON' && ae2 !== document.body) return;   // 交给原生按钮，别抢
     if($('screen-result').classList.contains('on')){ $('againBtn').click(); return; }
     var nx = $('nextStep');
     if($('screen-setup').classList.contains('on') && nx && !nx.hasAttribute('disabled')){ nx.click(); }
