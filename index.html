@@ -1072,6 +1072,7 @@ function renderFoot(){
 function resetPicks(){
   S.wake = null; S.identity = null; S.anti = null; S.goal = null; S.boss = null;
   S.quests = []; S.done = {};
+  S.phase = 'idle'; S.settled = null; S.resultSaved = false; S.lastDayNo = 0;
 }
 function advance(){
   stepIdx++;
@@ -1548,7 +1549,18 @@ function finish(){
   S.phase = 'result';
   // 任何一处数据异常都不该让玩家卡在最后一步
   try{ renderResult(); }
-  catch(err){ if(window.console && console.error) console.error('[result]', err); }
+  catch(err){
+    if(window.console && console.error) console.error('[result]', err);
+    // 兜底：数据异常也不给玩家一张空白页
+    try{
+      if(!S.settled) S.settled = {grade:'—', title:'这一天结束了',
+        verdict:'结算时出了一点问题，这一局没能完整记账。点下面的按钮再来一天就好。',
+        score:0, total:3, doneN:0, progress:0, knowTxt:'—'};
+      $('resGrade').textContent = S.settled.grade;
+      $('resTitle').textContent = S.settled.title;
+      $('resVerdict').textContent = S.settled.verdict;
+    }catch(e2){}
+  }
   beep(520,0.5,'sine',0.05);
   show('screen-result');
 }
