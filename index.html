@@ -811,7 +811,8 @@ var S = {
   combo:0, maxCombo:0, noise:0, crashNext:false, crashed:0,
   identity:null, goal:null, anti:null, boss:null, wake:null,
   quests:[], done:{}, round:0, sound:true, phase:'idle',
-  best:null, worst:null
+  best:null, worst:null,
+  settled:null, resultSaved:false, lastDayNo:0, lockUntil:0
 };
 
 /* ================= 音效 ================= */
@@ -849,8 +850,10 @@ function beep(freq, dur, type, vol){
 document.addEventListener('visibilitychange', function(){
   try{
     if(!AC) return;
-    if(document.hidden && AC.state === 'running' && AC.suspend) AC.suspend();
-    else if(!document.hidden && AC.state === 'suspended' && AC.resume) AC.resume();
+    var pv = null;
+    if(document.hidden && AC.state === 'running' && AC.suspend) pv = AC.suspend();
+    else if(!document.hidden && AC.state === 'suspended' && AC.resume) pv = AC.resume();
+    if(pv && pv.catch) pv.catch(function(){});
   }catch(e){}
 });
 /* 静音状态跟着人走：刷新、下次打开都记住 */
