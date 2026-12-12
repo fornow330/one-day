@@ -101,7 +101,7 @@
   .hist ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
   .hist li{display:flex;gap:8px;font-size:11.5px;color:#a8a094;min-width:0;align-items:baseline;line-height:1.5}
   .hist li span.g{flex:0 0 auto;font-family:var(--mono);color:var(--amber);width:22px}
-  .hist li span.d{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:#6f6a60;width:34px}
+  .hist li span.d{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:#8a857b;width:34px}
   .hist li span.t{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hist li span.s{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:#8e8578}
 
@@ -150,7 +150,6 @@
   .opt.sel{border-color:var(--amber);background:rgba(232,176,75,.1)}
   .opt .tick{position:absolute;top:50%;right:12px;transform:translateY(-50%);width:17px;height:17px;border-radius:5px;border:1px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:10px;color:#191308}
   .opt.sel .tick{background:var(--amber);border-color:var(--amber)}
-  .opt:has(.tick) .body{padding-right:24px}
   .opts.dense{gap:4px}
   .opts.dense .opt{padding:6px 11px;border-radius:11px}
   .opts.dense .opt .lb{font-size:13.2px;line-height:1.45}
@@ -226,7 +225,7 @@
   .quests li{display:flex;align-items:flex-start;gap:7px;font-size:11.8px;color:#b8b0a3;line-height:1.5}
   .quests li span.box{flex:0 0 auto;width:12px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.18);margin-top:4px;display:flex;align-items:center;justify-content:center;font-size:8px;color:#191308}
   .quests li span.tx{flex:1 1 auto}
-  .quests li.done{color:#6f6a60;text-decoration:line-through}
+  .quests li.done{color:#8a857b;text-decoration:line-through}
   .quests li.done span.box{background:var(--amber);border-color:var(--amber)}
 
   /* ===== 结算 ===== */
@@ -257,9 +256,9 @@
   .quote{font-family:var(--serif);font-size:12px;color:#8e8578;line-height:1.7;margin:14px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.05)}
   .toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,16px);background:rgba(232,176,75,.95);color:#191308;font-size:12.5px;font-weight:500;padding:9px 16px;border-radius:30px;opacity:0;pointer-events:none;transition:opacity .25s ease, transform .25s ease;z-index:20;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis}
   .toast.on{opacity:1;transform:translate(-50%,0)}
-  .foot-note{font-family:var(--mono);font-size:10px;color:#5f5a52;letter-spacing:.1em;margin:12px 0 0;text-align:center}
-  .foot-note a{color:#7d766b;text-decoration:none;border-bottom:1px dotted rgba(125,118,107,.5);white-space:nowrap}
-  .disclaimer{font-size:9.5px;line-height:1.55;letter-spacing:.04em;color:#4e4a44;max-width:30em;margin:6px auto 0}
+  .foot-note{font-family:var(--mono);font-size:10px;color:#858076;letter-spacing:.1em;margin:12px 0 0;text-align:center}
+  .foot-note a{color:#a8a196;text-decoration:none;border-bottom:1px dotted rgba(168,161,150,.5);white-space:nowrap}
+  .disclaimer{font-size:9.5px;line-height:1.55;letter-spacing:.04em;color:#858076;max-width:30em;margin:6px auto 0}
   @media (max-width:360px){
     .flow span.v{font-size:10.5px}
   }
@@ -763,7 +762,7 @@ var CRISES = [
    opts:[
      {lb:'接下来两小时全给它', kind:'drift', e:{energy:-22,faith:2},
       res:'你做完了别人的急事。自己的进度条停在原地，天已经黑了。'},
-     {lb:'先给一个能看的版本，二十分钟收工', kind:'rest', e:{energy:-9,focus:-4,faith:4},
+     {lb:'先给一个能看的版本，二十分钟收工', kind:'social', e:{energy:-9,focus:-4,faith:4},
       res:'你给的是一版「够用」的东西。对方说谢谢，你保住了下午。'},
      {lb:'说「明早第一件事」，然后继续手上的', kind:'push', e:{energy:-3,faith:-5,boss:5},
       res:'对方沉默了三秒。你把多出来的时间打进了自己那一格。'}
@@ -771,7 +770,7 @@ var CRISES = [
   {tag:'家里来电话',
    text:'电话响了，是家里。可能是小事，也可能不是。',
    opts:[
-     {lb:'放下一切，先听他们说完', kind:'rest', e:{energy:-12,faith:8,focus:-4},
+     {lb:'放下一切，先听他们说完', kind:'social', e:{energy:-12,faith:8,focus:-4},
       res:'你花了四十分钟。挂掉之后心是定的，手是空的。'},
      {lb:'说明情况，约一个具体的时间回电', kind:'push', e:{energy:-4,faith:2,boss:4},
       res:'你说「晚上八点我打给你」。你守住了今天，也守住了关系。'},
@@ -1438,7 +1437,7 @@ function ensureDayBtns(n){
   var html = '';
   for(var i=0;i<n;i++){
     var ltr = 'ABCDEF'.charAt(i);
-    html += '<button class="opt" data-i="'+i+'" aria-keyshortcuts="' + ltr + '"><div class="row">'
+    html += '<button class="opt" data-i="'+i+'" aria-keyshortcuts="' + ltr + ' ' + (i+1) + '"><div class="row">'
          +  '<span class="num">' + ltr + '</span>'
          +  '<span class="body"><span class="lb"></span></span>'
          +  '</div></button>';
