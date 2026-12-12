@@ -887,7 +887,7 @@ function num(v, d){ return (typeof v === 'number' && isFinite(v)) ? v : d; }
 var _screens = null;
 /* 每个屏对应一句标签页标题：切屏时同步，避免回到开场页还挂着上一局的「回合 15/15」 */
 var TITLES = {
-  'screen-intro':  '一天 · 早上六个选择',
+  'screen-intro':  '一天 · 早上六个选择（自我管理互动小工具）',
   'screen-setup':  '六个选择 · 一天',
   'screen-day':    '一天 · 今天',
   'screen-result': '结算 · 一天'
@@ -952,7 +952,7 @@ function renderHist(){
   var h = loadHist();
   if(!h.length){ $('histBox').style.display = 'none'; return; }
   $('histBox').style.display = 'block';
-  $('histDays').textContent = '累计 ' + Math.max(1, getDays()) + ' 局';   // getDays 已含今天，别再 +1
+  $('histDays').textContent = '累计 ' + Math.max(1, getDays(), h.length) + ' 局';   // 计数器被单独清掉时，至少不少于已有记录数
   var html = '';
   for(var i=0;i<Math.min(h.length,3);i++){
     var r = h[i];
@@ -1765,6 +1765,7 @@ $('resetBtn').addEventListener('click', function(){
 
 /* 键盘：白天 A/B/C 或 1/2/3；早上数字 1-9 与字母 A-Q */
 document.addEventListener('keydown', function(ev){
+  if(ev.isComposing || ev.keyCode === 229) return;   // 输入法上屏中的 Enter/空格不算操作
   var k = ev.key;
   if(ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if(k === ' ' || k === 'Spacebar'){
