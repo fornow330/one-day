@@ -3,7 +3,8 @@
   一天 · 早上六个选择，然后开始
   Copyright (C) 2026 fornow330
   SPDX-License-Identifier: GPL-3.0-or-later
-  源码：https://github.com/fornow330/one-day  本文件即完整源码：单文件、零依赖、无构建。可自由学习、修改、再分发；
+  源码：https://github.com/fornow330/one-day
+  本文件即完整源码：单文件、零依赖、无构建。可自由学习、修改、再分发；
   再分发衍生作品时须同样以 GPL-3.0 开放源码并保留本声明。
 -->
 <html lang="zh-CN">
@@ -64,7 +65,7 @@
     display:block;height:100%;height:100dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
     overscroll-behavior:contain;
     animation:fade .4s ease both;
-    padding:clamp(12px,2.6vh,22px) max(16px,env(safe-area-inset-left)) clamp(14px,2.6vh,26px) max(16px,env(safe-area-inset-right));
+    padding:clamp(12px,2.6vh,22px) max(16px,env(safe-area-inset-right)) clamp(14px,2.6vh,26px) max(16px,env(safe-area-inset-left));
   }
   @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
@@ -140,10 +141,7 @@
   }
   .opt:active{transform:scale(.993)}
   @media (hover:hover){.opt:hover{border-color:rgba(232,176,75,.4);background:rgba(232,176,75,.06)}}
-  .opt.chosen{border-color:var(--amber);background:rgba(232,176,75,.09)}
-  .opts.locked .opt{opacity:.4}
   .opts.collapsed{display:none}
-  .opts.locked .opt.chosen{opacity:1}
   .opt .row{display:flex;align-items:flex-start;gap:10px}
   .opt .num{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:var(--amber);padding-top:4px;letter-spacing:.06em;opacity:.8}
   .opt .body{flex:1 1 auto;min-width:0}
@@ -473,8 +471,8 @@
     .pact p{font-size:11px;line-height:1.42}
     .acts{gap:4px;margin-top:5px}
     .acts .btn{padding:6px 8px}
-    #result .grade{margin-bottom:0}
-    #result .stats{margin-bottom:3px}
+    #screen-result .grade{margin-bottom:0}
+    #screen-result .stats{margin-bottom:3px}
     .note{font-size:10px;line-height:1.35}
   }
 
@@ -860,8 +858,9 @@ document.addEventListener('visibilitychange', function(){
 var SKEY = 'one_day_sound_v1';
 var DIFKEY = 'one_day_diff_v1';   // 记住上次选的难度
 function paintMute(){
-  var b = document.getElementById('muteBtn');
-  document.getElementById('muteIcon').textContent = S.sound ? '🔊' : '🔇';
+  var b = document.getElementById('muteBtn'), ic = document.getElementById('muteIcon');
+  if(ic) ic.textContent = S.sound ? '🔊' : '🔇';
+  if(!b) return;
   b.setAttribute('aria-pressed', S.sound ? 'true' : 'false');
   b.setAttribute('aria-label', S.sound ? '关闭音效' : '开启音效');
 }
@@ -993,7 +992,7 @@ function currentPick(st){
   if(stepIdx === 2){ if(S.anti){ var i2 = ANTIS.indexOf(S.anti); if(i2 >= 0) out.push(i2); } return out; }
   if(stepIdx === 3){ if(S.goal){ var i3 = GOALS.indexOf(S.goal); if(i3 >= 0) out.push(i3); } return out; }
   if(stepIdx === 4){ if(S.boss){ var i4 = BOSSES.indexOf(S.boss); if(i4 >= 0) out.push(i4); } return out; }
-  if(stepIdx === 5 && S.quests && S.quests.length){
+  if(stepIdx === STEPS.length - 1 && S.quests && S.quests.length){
     for(var k=0;k<S.quests.length;k++){ var q = QUESTS.indexOf(S.quests[k]); if(q >= 0) out.push(q); }
   }
   return out;
@@ -1050,7 +1049,7 @@ function renderFoot(){
     btn.addEventListener('click', function(){
       if(this.hasAttribute('disabled')) return;
       var list = [];
-      for(var i=0;i<picked.length;i++) list.push(QUESTS[picked[i]].id);
+      for(var i=0;i<picked.length;i++){ var qi = QUESTS[picked[i]]; if(qi) list.push(qi.id); }
       STEPS[stepIdx].pick(list);
       beep(880,0.12,'sine',0.05);
       advance();
@@ -1062,13 +1061,18 @@ function renderFoot(){
   if((btn.getAttribute('title') || '') !== tip){ if(tip) btn.setAttribute('title', tip); else btn.removeAttribute('title'); }
 }
 
+/* 回到开局：把上一局的六个选择清空，避免新一局第 1 步就预选上次的答案 */
+function resetPicks(){
+  S.wake = null; S.identity = null; S.anti = null; S.goal = null; S.boss = null;
+  S.quests = []; S.done = {};
+}
 function advance(){
   stepIdx++;
   if(stepIdx >= STEPS.length){ startDay(); return; }
   renderStep();
 }
 
-/* ================= 十四个回合 ================= */
+/* ================= 十五个回合 ================= */
 function buildRounds(){
   S.boss = S.boss || BOSSES[0];
   S.goal = S.goal || GOALS[0];
@@ -1698,6 +1702,7 @@ $('startBtn').addEventListener('click', function(){
   beep(760,0.1,'sine',0.05);
   stepIdx = 0;
   picked = []; leverSel = [];   // 全新一轮，不沿用上一局的勾选
+  resetPicks();
   renderStep();
   show('screen-setup');
 });
@@ -1731,6 +1736,7 @@ $('backBtn').addEventListener('click', function(){
 $('againBtn').addEventListener('click', function(){ startDay(); });
 $('resetBtn').addEventListener('click', function(){
   stepIdx = 0; picked = []; leverSel = [];
+  resetPicks();
   renderStep();
   show('screen-intro');   // 回开场页：难度只在这里能改，别让玩家开局后锁死
 });
