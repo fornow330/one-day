@@ -282,6 +282,8 @@
     .screen.on{animation:none}
     .fill{transition:none}
     .opt,.btn,.diff{transition:none}
+    .res{animation:none}
+    .toast{transition:none}
   }
   @media (max-height:720px){
     .verdict{margin:8px 0;font-size:13px;line-height:1.6}
@@ -1052,6 +1054,11 @@ function renderStep(){
   $('setupFoot').innerHTML = '';
 
   if(st.multi) renderFoot();
+  // 键盘操作的用户：选中后重建了选项，把焦点交回列表，别掉到 body 上
+  if(_keyMode){
+    var fol = $('opts').querySelector('.opt.sel') || $('opts').querySelector('.opt');
+    if(fol){ try{ fol.focus({preventScroll:true}); }catch(e){} }
+  }
 }
 
 function renderFoot(){
@@ -1689,6 +1696,7 @@ function pickOpt(ev){
 }
 $('opts').addEventListener('click', function(ev){
   var b = pickOpt(ev); if(!b) return;
+  if(ev.detail > 1) return;   // 双击/连击的第二下之后一律忽略，免得误选到下一步的选项
   var st = STEPS[stepIdx]; if(!st) return;
   var idx = parseInt(b.getAttribute('data-i'), 10);
   if(isNaN(idx) || !st.opts[idx]) return;
