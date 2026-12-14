@@ -858,8 +858,8 @@ var CRISES = [
 ];
 
 var DIFFS = {
-  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:100, decay:4, cost:1.0,  dmg:3.2},
-  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:105, decay:5, cost:1.10, dmg:4.2}
+  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:150, decay:4, cost:1.0,  dmg:3.2},
+  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:155, decay:5, cost:1.10, dmg:5.2}
 };
 
 /* ================= 状态 ================= */
@@ -1670,10 +1670,13 @@ function computeResult(){
   else knowTxt = S.know + '% · 知行分裂：你懂的那套，一件也没落到手上';
 
   var grade, title, verdict;
-  if(S.bossHP === 0){
+  if(S.bossHP === 0 && S.faith > 10){
     grade = 'S+'; title = '今天通关了';
     verdict = '「<b>' + esc(S.boss.name) + '</b>」的血条清零了。不是因为你今天特别有意志力，是因为你排对了顺序，也留够了力气：先打最硬的，剩下的时间才给别人。'
       + (finalBlow ? '最后一格是你用一整天的知行一致顶进去的——不是想通了才做，是做到了才想通。' : '这一天值得被复制。');
+  } else if(S.bossHP === 0){
+    grade = 'A'; title = '打通了，但快撑不住了';
+    verdict = '「<b>' + esc(S.boss.name) + '</b>」是被你打掉了，可打到最后信念只剩 <b>' + S.faith + '</b>——今天赢了这一局，却把明天提前借走了。赢法不对，比输了更贵。';
   } else if(S.faith <= 10){
     grade = 'D'; title = '忙了一整天，但没有一天';
     verdict = '你的时间被切成了碎片，信念跌到谷底。今天不是没做事，是没做成自己的事。明天只设一件事，把它放在第一个小时。';
