@@ -624,7 +624,7 @@
         <span class="dn">日常</span><span class="dd">精力 60 · 专注每回合 −4</span>
       </button>
       <button class="diff" data-d="hard" aria-pressed="false">
-        <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 155</span>
+        <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 158</span>
       </button>
     </div>
 
@@ -820,9 +820,9 @@ var CRISES = [
    opts:[
      {lb:'接下来两小时全给它', kind:'drift', e:{energy:-22,faith:7},
       res:'你做完了别人的急事。自己的进度条停在原地，天已经黑了，但对方记了你这份人情。'},
-     {lb:'先给一个能看的版本，二十分钟收工', kind:'social', e:{energy:-9,focus:-4,faith:4},
+     {lb:'先给一个能看的版本，二十分钟收工', kind:'social', e:{energy:-9,focus:-4,faith:4}, tags:['ship'],
       res:'你给的是一版「够用」的东西。对方说谢谢，你保住了下午。'},
-     {lb:'说「明早第一件事」，然后继续手上的', kind:'push', e:{energy:-3,faith:-5,boss:5},
+     {lb:'说「明早第一件事」，然后继续手上的', kind:'push', e:{energy:-3,faith:-5,boss:5}, tags:['no'],
       res:'对方沉默了三秒。你把多出来的时间打进了自己那一格。'}
    ]},
   {tag:'家里来电话',
@@ -830,7 +830,7 @@ var CRISES = [
    opts:[
      {lb:'放下一切，先听他们说完', kind:'social', e:{energy:-12,faith:8,focus:-4},
       res:'你花了四十分钟。挂掉之后心是定的，手是空的。'},
-     {lb:'说明情况，约一个具体的时间回电', kind:'push', e:{energy:-4,faith:2,boss:4},
+     {lb:'说明情况，约一个具体的时间回电', kind:'push', e:{energy:-4,faith:2,boss:4}, tags:['no','msg'],
       res:'你说「晚上八点我打给你」。你守住了今天，也守住了关系。'},
      {lb:'不接，晚点再说', kind:'push', e:{energy:-2,faith:-9,boss:6,focus:4},
       res:'手机在桌上震了三次。你把这一格血打穿了，代价是那三次一直在。'}
@@ -838,7 +838,7 @@ var CRISES = [
   {tag:'身体报警',
    text:'头开始疼，胃也不舒服。身体在提要求。',
    opts:[
-     {lb:'停下来，吃药，躺二十分钟', kind:'rest', e:{energy:16,focus:4,faith:2},
+     {lb:'停下来，吃药，躺二十分钟', kind:'rest', e:{energy:16,focus:4,faith:2}, tags:['water','body'],
       res:'二十分钟后你活过来了。这不是浪费时间，这是把工具修好。'},
      {lb:'硬撑，靠意志力继续', kind:'push', e:{energy:-14,focus:-8,faith:-4,boss:6},
       res:'你多打了一格血，代价是后面三回合都在雾里。'},
@@ -850,7 +850,7 @@ var CRISES = [
    opts:[
      {lb:'花四十分钟把它修好', kind:'drift', e:{energy:-10,focus:-6,faith:-2,boss:3},
       res:'修好了，也修没了。四十分钟只换回半格血——但至少有半格。'},
-     {lb:'换一个笨办法，手工做', kind:'push', e:{energy:-14,boss:8,focus:2},
+     {lb:'换一个笨办法，手工做', kind:'push', e:{energy:-14,boss:8,focus:2}, tags:['act'],
       res:'你绕过了它。笨办法不快，但它往前走了。'},
      {lb:'干脆换个时间段再说', kind:'drift', e:{energy:4,faith:-8},
       res:'你合上电脑。今天少了一格，而且你知道是哪一格。'}
@@ -858,8 +858,8 @@ var CRISES = [
 ];
 
 var DIFFS = {
-  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:150, decay:4, cost:1.0,  dmg:3.2},
-  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:155, decay:5, cost:1.10, dmg:5.2}
+  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:155, decay:4, cost:1.0,  dmg:3.2},
+  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:158, decay:5, cost:1.10, dmg:5.4}
 };
 
 /* ================= 状态 ================= */
@@ -1191,7 +1191,7 @@ function buildRounds(){
     { time:'10:40', tag:'消息洪水',
       text:'群里 99+ 条。有人 @ 你，有人发「在吗」，有人把不是你的活丢过来。',
       opts:[
-        {lb:'统一攒到 11:30 再回，先做完手上这段', kind:'push', e:{energy:-7,boss:11}, tags:['hard'],
+        {lb:'统一攒到 11:30 再回，先做完手上这段', kind:'push', e:{energy:-7,boss:11}, tags:['hard','no'],
          res:'世界没有因为你晚回一小时而崩塌。手上这段完成了。'},
         {lb:'立刻处理，怕耽误事', kind:'drift', e:{energy:-12,focus:-10,faith:-4}, tags:[],
          res:'你处理了七件事，其中五件本来不一定要今天。'},
@@ -1281,8 +1281,8 @@ function buildRounds(){
     { time:'19:40', tag:'计划外',
       text:'一件计划之外的事砸进来——家里有事、工作临时加码、或者身体开始报警。',
       opts:[
-        {lb:'先处理它，剩下的时间只做最小的一步', kind:'push', e:{energy:-14,boss:6,faith:6}, tags:[],
-         res:'今天变形了，但没有断。最小的一步也是往前的。'},
+        {lb:'先处理它，剩下的时间只做最小的一步', kind:'push', e:{energy:-14,boss:6,faith:6}, tags:['ship'],
+         res:'今天变形了，但没有断。最小的一步也是往前的——你把半成品丢了出去。'},
         {lb:'被打断就算了，明天再说', kind:'drift', e:{energy:-4,faith:-10}, tags:[],
          res:'「明天再说」是今天说过的第七次。'},
         {lb:'找人吐槽半小时', kind:'drift', e:{energy:2,faith:-8}, tags:[],
