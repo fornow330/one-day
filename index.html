@@ -624,7 +624,7 @@
         <span class="dn">日常</span><span class="dd">精力 60 · 专注每回合 −4</span>
       </button>
       <button class="diff" data-d="hard" aria-pressed="false">
-        <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 105</span>
+        <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 155</span>
       </button>
     </div>
 
@@ -759,7 +759,7 @@ var QUESTS = [
 
 var IDENTITIES = [
   {id:'maker', name:'手艺人', desc:'靠作品说话。今天只认「做出来了没有」。', bonus:{focus:8}, title:'专注的手艺人',
-   passive:'flow', passiveText:'心流时伤害 +35%，比一般人更狠'},
+   passive:'flow', passiveText:'心流时伤害加成全身份最高，专注越满越狠'},
   {id:'operator', name:'经营者', desc:'靠系统和关系说话。今天只认「推进了一格没有」。', bonus:{faith:8}, title:'冷静的经营者',
    passive:'faith', passiveText:'所有「信念 +」收益 ×1.5'},
   {id:'monk', name:'修行者', desc:'靠身体和专注说话。今天只认「稳住没有」。', bonus:{energy:10}, title:'稳定的修行者',
@@ -767,7 +767,7 @@ var IDENTITIES = [
   {id:'learner', name:'学徒', desc:'靠学得快说话。今天只认「今天会不会了」。', bonus:{focus:4,energy:4}, title:'上瘾的学徒',
    passive:'learn', passiveText:'每次「专注 +」额外再 +4'},
   {id:'closer', name:'收尾人', desc:'靠断点说话。今天只认「有没有收掉一件事」。', bonus:{faith:4}, title:'咬住不放的收尾人',
-   passive:'close', passiveText:'每勾掉一张杠杆卡，额外扣 BOSS 5 血'},
+   passive:'close', passiveText:'每勾掉一张杠杆卡，额外多扣 BOSS 4 血'},
   {id:'knowdo', name:'心行者', desc:'不跟自己讲道理，先动起来。', bonus:{focus:4,faith:4}, title:'知行合一的心行者',
    passive:'knowdo', passiveText:'知行涨得更快，知行 ≥70 时伤害再 +10%'}
 ];
@@ -818,8 +818,8 @@ var CRISES = [
   {tag:'临时加码',
    text:'有人丢来一个「今天就要」的东西，语气很客气，但期限是今晚。',
    opts:[
-     {lb:'接下来两小时全给它', kind:'drift', e:{energy:-22,faith:2},
-      res:'你做完了别人的急事。自己的进度条停在原地，天已经黑了。'},
+     {lb:'接下来两小时全给它', kind:'drift', e:{energy:-22,faith:7},
+      res:'你做完了别人的急事。自己的进度条停在原地，天已经黑了，但对方记了你这份人情。'},
      {lb:'先给一个能看的版本，二十分钟收工', kind:'social', e:{energy:-9,focus:-4,faith:4},
       res:'你给的是一版「够用」的东西。对方说谢谢，你保住了下午。'},
      {lb:'说「明早第一件事」，然后继续手上的', kind:'push', e:{energy:-3,faith:-5,boss:5},
@@ -832,8 +832,8 @@ var CRISES = [
       res:'你花了四十分钟。挂掉之后心是定的，手是空的。'},
      {lb:'说明情况，约一个具体的时间回电', kind:'push', e:{energy:-4,faith:2,boss:4},
       res:'你说「晚上八点我打给你」。你守住了今天，也守住了关系。'},
-     {lb:'不接，晚点再说', kind:'drift', e:{energy:-2,faith:-9,boss:3},
-      res:'手机在桌上震了三次。你假装没看见，但那三次一直在。'}
+     {lb:'不接，晚点再说', kind:'push', e:{energy:-2,faith:-9,boss:6,focus:4},
+      res:'手机在桌上震了三次。你把这一格血打穿了，代价是那三次一直在。'}
    ]},
   {tag:'身体报警',
    text:'头开始疼，胃也不舒服。身体在提要求。',
@@ -842,14 +842,14 @@ var CRISES = [
       res:'二十分钟后你活过来了。这不是浪费时间，这是把工具修好。'},
      {lb:'硬撑，靠意志力继续', kind:'push', e:{energy:-14,focus:-8,faith:-4,boss:6},
       res:'你多打了一格血，代价是后面三回合都在雾里。'},
-     {lb:'灌一杯咖啡，假装没事', kind:'drift', e:{energy:6,focus:-8,faith:-5},
-      res:'心跳快了，手在抖，注意力散了。'}
+     {lb:'灌一杯咖啡，假装没事', kind:'push', e:{energy:6,focus:-8,faith:-5,boss:5},
+      res:'心跳快了，手在抖，注意力散了。但你额外交出了半页东西。'}
    ]},
   {tag:'工具崩了',
    text:'网络断了 / 软件崩了 / 打印机动不了。你被卡在原地。',
    opts:[
-     {lb:'花四十分钟把它修好', kind:'drift', e:{energy:-10,focus:-6,faith:-2},
-      res:'修好了，也修没了。四十分钟只换来「回到原点」。'},
+     {lb:'花四十分钟把它修好', kind:'drift', e:{energy:-10,focus:-6,faith:-2,boss:3},
+      res:'修好了，也修没了。四十分钟只换回半格血——但至少有半格。'},
      {lb:'换一个笨办法，手工做', kind:'push', e:{energy:-14,boss:8,focus:2},
       res:'你绕过了它。笨办法不快，但它往前走了。'},
      {lb:'干脆换个时间段再说', kind:'drift', e:{energy:4,faith:-8},
@@ -1369,7 +1369,7 @@ function applyE(e, tags, kind){
   if(S.energy <= 15 && dfa > 0){ S.faith = clamp(S.faith - Math.round(dfa * 0.5)); }
 
   // 杂念：走神累积，休息清理
-  if(kind === 'drift') S.noise = Math.min(5, S.noise + 1);
+  if(kind === 'drift') S.noise = Math.min(3, S.noise + 1);
   else if(kind === 'rest' || kind === 'wake') S.noise = Math.max(0, S.noise - 1);
 
   // 连击
@@ -1530,7 +1530,7 @@ function renderRound(){
 
   // 精力耗尽：被迫停机一次
   if(S.energy <= 0 && S.round > 0){
-    S.energy = 20; S.faith = clamp(S.faith - 6); S.noise = Math.min(5, S.noise + 1);
+    S.energy = 20; S.faith = clamp(S.faith - 6); S.noise = Math.min(3, S.noise + 1);
     toast('精力耗尽：你被迫停了二十分钟');
   }
 
