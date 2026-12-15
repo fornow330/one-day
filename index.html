@@ -1718,7 +1718,8 @@ function renderResult(){
   $('sBoss').innerHTML = R.progress + '<small>%</small>';
   $('sQuest').innerHTML = R.doneN + '<small>/' + R.total + '</small>';
   $('sCombo').innerHTML = S.maxCombo + '<small>连</small>';
-  $('resBest').innerHTML = S.best ? '<b>' + esc(S.best.t) + '</b>' : '今天没有一步是往前推的。';
+  // 只把「真正有正收益」的那一步算作最佳；全是走神的一天不该被夸
+  $('resBest').innerHTML = (S.best && S.best.v > 0) ? '<b>' + esc(S.best.t) + '</b>' : '今天没有一步是往前推的。';
   $('resWorst').innerHTML = S.worst ? '<b>' + esc(S.worst.t) + '</b>' : '没有明显让步——这是好事。';
   $('resKnow').textContent = R.knowTxt;
 
@@ -1767,6 +1768,10 @@ $('opts').addEventListener('click', function(ev){
     b.setAttribute('aria-pressed', b.classList.contains('sel') ? 'true' : 'false');
     beep(520,0.05,'sine',0.03);
     renderFoot();
+    if(_keyMode && picked.length === st.multi){
+      var nb = document.getElementById('nextStep');
+      if(nb){ try{ nb.focus({preventScroll:true}); }catch(e){} }
+    }
   }else{
     beep(700,0.09,'sine',0.05);
     st.pick(idx);
@@ -1851,12 +1856,13 @@ document.addEventListener('keydown', function(ev){
     return;
   }
   if(k === 'Enter'){
-    if(S.phase === 'settle'){ var c = $('contBtn'); if(c) c.click(); return; }
     var ae2 = document.activeElement;
-    if(ae2 && ae2.tagName === 'BUTTON' && ae2 !== document.body) return;   // 交给原生按钮，别抢
-    if($('screen-result').classList.contains('on')){ $('againBtn').click(); return; }
+    // 这两个按钮交给浏览器原生处理，别抢它们的默认动作
+    if(ae2 && (ae2.id === 'backBtn' || ae2.id === 'resetBtn')) return;
+    if(S.phase === 'settle'){ ev.preventDefault(); var c = $('contBtn'); if(c) c.click(); return; }
+    if($('screen-result').classList.contains('on')){ ev.preventDefault(); $('againBtn').click(); return; }
     var nx = $('nextStep');
-    if($('screen-setup').classList.contains('on') && nx && !nx.hasAttribute('disabled')){ nx.click(); }
+    if($('screen-setup').classList.contains('on') && nx && !nx.hasAttribute('disabled')){ ev.preventDefault(); nx.click(); }
     return;
   }
   if(k.length !== 1) return;
