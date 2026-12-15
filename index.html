@@ -870,7 +870,7 @@ var S = {
   identity:null, goal:null, anti:null, boss:null, wake:null,
   quests:[], done:{}, round:0, sound:true, phase:'idle',
   best:null, worst:null,
-  settled:null, resultSaved:false, lastDayNo:0, lockUntil:0
+  settled:null, resultSaved:false, lastDayNo:0, lockUntil:0, usedCrisis:[]
 };
 
 /* ================= 音效 ================= */
@@ -1020,7 +1020,8 @@ function renderHist(){
   for(var i=0;i<Math.min(h.length,3);i++){
     var r = h[i];
     var sc = Math.round(num(r.score, 0));
-    html += '<li><span class="g">' + esc(r.grade || '—') + '</span><span class="d">' + esc(r.date || '—') + '</span>'
+    var dt = esc(r.date || '—') + (r.d === 'hard' ? ' · 硬' : '');
+    html += '<li><span class="g">' + esc(r.grade || '—') + '</span><span class="d">' + dt + '</span>'
          + '<span class="t">' + esc(r.boss || '—') + '</span><span class="s">' + (isFinite(sc) ? sc : '—') + '</span></li>';
   }
   $('histList').innerHTML = html;
@@ -1323,7 +1324,7 @@ function startDay(){
   S.energy=num(d.energy,60); S.focus=num(d.focus,50); S.faith=num(d.faith,35); S.know=num(d.know,44); S.knowPushes=0;
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
   S.combo=0; S.maxCombo=0; S.noise=0; S.crashNext=false; S.crashed=0;
-  S.done={}; S.round=0; S.best=null; S.worst=null;
+  S.done={}; S.round=0; S.best=null; S.worst=null; S.usedCrisis=[];
 
   if(S.identity){
     var bb = S.identity.bonus;
@@ -1536,16 +1537,26 @@ function renderRound(){
   // 精力耗尽：被迫停机一次
   if(S.energy <= 0 && S.round > 0){
     S.energy = 20; S.faith = clamp(S.faith - 6); S.noise = Math.min(3, S.noise + 1);
-    toast('精力耗尽：你被迫停了二十分钟');
+    toast('精力耗尽：被迫停二十分钟，信念 −6、杂念 +1');
   }
 
-  var view = {time:r.time, tag:r.tag, text:r.text, opts:r.opts, crisis:false};
-  if(r.crisis && Math.random() < 0.55){
-    var c = CRISES[Math.floor(Math.random() * CRISES.length)];
-    view.tag = '突发 · ' + c.tag;
-    view.text = c.text;
-    view.opts = c.opts;
-    view.crisis = true;
+  var view = {time:r.time, tag:r.tag, text:r.text, opts:r.opts, crisis:false, _ri:S.round};
+  if(r.crisis && (VIEW && VIEW._ri === S.round && VIEW.crisis ? true : Math.random() < 0.55)){
+    if(VIEW && VIEW._ri === S.round && VIEW.crisis){          // 同一回合重渲染：复用那次突发，别换一张
+      view.tag = VIEW.tag; view.text = VIEW.text; view.opts = VIEW.opts; view.crisis = true;
+    }else{
+      if(!S.usedCrisis) S.usedCrisis = [];
+      var pool = [];
+      for(var ci=0;ci<CRISES.length;ci++) if(S.usedCrisis.indexOf(ci) < 0) pool.push(ci);
+      if(!pool.length){ S.usedCrisis = []; for(var cj=0;cj<CRISES.length;cj++) pool.push(cj); }
+      var pi = pool[Math.floor(Math.random() * pool.length)];
+      S.usedCrisis.push(pi);
+      var c = CRISES[pi];
+      view.tag = '突发 · ' + c.tag;
+      view.text = c.text;
+      view.opts = c.opts;
+      view.crisis = true;
+    }
   }
   VIEW = view;
 
@@ -1744,7 +1755,7 @@ function renderResult(){
     dayNo = bumpDays(); S.resultSaved = true; S.lastDayNo = dayNo;
     var now = new Date();
     var date = (now.getMonth()+1) + '/' + now.getDate();
-    saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN, know:S.know});
+    saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN, know:S.know, d:S.diff});
   }
   $('resKicker').textContent = '结算 · 累计第 ' + dayNo + ' 局';
   renderHist();
