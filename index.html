@@ -256,6 +256,7 @@
   .quote{font-family:var(--serif);font-size:12px;color:#8e8578;line-height:1.7;margin:14px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.05)}
   .toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,16px);background:rgba(232,176,75,.95);color:#191308;font-size:12.5px;font-weight:500;padding:9px 16px;border-radius:30px;opacity:0;pointer-events:none;transition:opacity .25s ease, transform .25s ease;z-index:20;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis}
   .toast.on{opacity:1;transform:translate(-50%,0)}
+  .toast.wrap{white-space:normal;max-width:min(86vw,420px);text-align:center;line-height:1.55;padding:10px 16px;border-radius:14px;height:auto;top:auto;overflow:visible;text-overflow:clip}
   .foot-note{font-family:var(--mono);font-size:10px;color:#858076;letter-spacing:.1em;margin:12px 0 0;text-align:center}
   .foot-note a{color:#a8a196;text-decoration:none;border-bottom:1px dotted rgba(168,161,150,.5);white-space:nowrap}
   .disclaimer{font-size:9.5px;line-height:1.55;letter-spacing:.04em;color:#858076;max-width:30em;margin:6px auto 0}
@@ -1006,10 +1007,11 @@ function show(id){
   $(id).scrollTop = 0;
 }
 var toastTimer = null;
-function toast(msg){
-  var el = $('toast'); el.textContent = msg; el.classList.add('on');
+function toast(msg, dur, wrap){
+  var el = $('toast'); el.textContent = msg;
+  el.className = 'toast' + (wrap ? ' wrap' : '') + ' on';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 2100);
+  toastTimer = setTimeout(function(){ el.classList.remove('on'); }, dur || 2100);
 }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function qById(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return QUESTS[i]; return null; }
@@ -1384,6 +1386,9 @@ function startDay(){
   show('screen-day');
   $('screen-day').scrollTop = 0;
   renderRound();
+  // 「醒来的第一分钟」有自己的一句结果文案，此前只进数值不进屏幕
+  var wo = (S.wake !== null) && WAKE_OPTS[S.wake];
+  if(wo && wo.res) toast(wo.res, 3400, true);
 }
 
 function applyE(e, tags, kind, isWake){
