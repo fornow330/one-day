@@ -12,6 +12,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0908">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0908'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23e8b04b'/%3E%3C/svg%3E">
 <meta name="color-scheme" content="dark">
 <title>一天 · 早上六个选择（自我管理互动小工具）</title>
 <meta name="description" content="一个单文件、离线可用的自我管理互动小工具：早上做六个选择，按时段推进一天，晚上看一份复盘。非商业作品，不收集任何数据。">
@@ -772,7 +773,7 @@
   </section>
 
 </div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <noscript><div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0a0908;color:#f2ece1;font-size:15px;line-height:1.7;text-align:center">这个小工具需要开启 JavaScript 才能运行。</div></noscript>
 
 <script>
@@ -1055,6 +1056,29 @@ function saveHist(rec){
     localStorage.setItem(HKEY, JSON.stringify(h));
   }catch(e){}
 }
+var RKEY = 'one_day_resume_v1';
+function clearResume(){ try{ localStorage.removeItem(RKEY); }catch(e){} }
+/* 只把「正在进行的白天」存下来：切走应用被系统回收、刷新、误关标签页，
+   回来还能接着打，而不是从开场页重新选六个选择 */
+function saveResume(){
+  if(!(S.phase === 'pick' || S.phase === 'settle')) return;
+  if(!S.boss || !S.identity || !S.anti || !S.goal) return;
+  if(!(S.round >= 0 && S.round < ROUNDS.length)) return;
+  try{ localStorage.setItem(RKEY, JSON.stringify({ver:1, s:S})); }catch(e){}
+}
+function loadResume(){
+  var raw = null;
+  try{ raw = localStorage.getItem(RKEY); }catch(e){ return null; }
+  if(!raw) return null;
+  var st = null;
+  try{ st = JSON.parse(raw); }catch(e){ clearResume(); return null; }
+  var n = st && st.s;
+  if(!st || st.ver !== 1 || !n || n.phase === 'result'){ clearResume(); return null; }
+  if(!n.boss || !n.identity || !n.anti || !n.goal || !Array.isArray(n.quests) || !n.done){ clearResume(); return null; }
+  if(!(typeof n.round === 'number' && n.round >= 0 && n.round < 15)){ clearResume(); return null; }
+  return n;
+}
+
 function renderHist(){
   var h = loadHist();
   if(!h.length){ $('histBox').classList.remove('on'); return; }
@@ -1634,6 +1658,7 @@ function renderRound(){
   S.lockUntil = performance.now() + 130;   // 回合刚变，挡掉连点/双击的第二下
   renderHUD(); renderQuests();
   if(_keyMode){ try{ dl.focus({preventScroll:true}); }catch(e){} }
+  saveResume();
 
 }
 
@@ -1682,6 +1707,7 @@ function choose(opt){
 /* ================= 结算 ================= */
 function finish(){
   if(S.phase === 'result') return;          // 连点保护：结算只跑一次
+  clearResume();
   try{ document.title = '结算 · 一天'; }catch(e){}
   S.phase = 'result';
   // 任何一处数据异常都不该让玩家卡在最后一步
@@ -1869,6 +1895,7 @@ $('startBtn').addEventListener('click', function(){
   beep(760,0.1,'sine',0.05);
   stepIdx = 0;
   picked = []; leverSel = [];   // 全新一轮，不沿用上一局的勾选
+  clearResume();
   resetPicks();
   renderStep();
   show('screen-setup');
@@ -1959,6 +1986,46 @@ document.addEventListener('keydown', function(ev){
 /* 首屏先出画面，历史记录等浏览器空闲再渲染 */
 if(window.requestIdleCallback) requestIdleCallback(renderHist, { timeout: 600 });
 else setTimeout(renderHist, 80);
+
+/* 上次没打完就离开（切走被回收、刷新、误关）：直接回到那一回合 */
+(function tryResume(){
+  var n = loadResume();
+  if(!n) return;
+  try{
+    S.diff = (n.diff === 'hard') ? 'hard' : 'normal';
+    S.energy = (typeof n.energy === 'number' && isFinite(n.energy)) ? n.energy : 60;
+    S.focus  = (typeof n.focus  === 'number' && isFinite(n.focus))  ? n.focus  : 50;
+    S.faith  = (typeof n.faith  === 'number' && isFinite(n.faith))  ? n.faith  : 35;
+    S.know   = (typeof n.know   === 'number' && isFinite(n.know))   ? n.know   : 44;
+    S.knowPushes = num(n.knowPushes, 0);
+    S.bossMax = num(n.bossMax, DIFFS[S.diff].bossMax);
+    S.bossHP  = Math.max(0, Math.min(S.bossMax, num(n.bossHP, S.bossMax)));
+    S.combo = num(n.combo, 0); S.maxCombo = num(n.maxCombo, 0); S.noise = num(n.noise, 0);
+    S.crashNext = !!n.crashNext; S.crashed = num(n.crashed, 0);
+    S.identity = n.identity; S.goal = n.goal; S.anti = n.anti; S.boss = n.boss;
+    S.wake = (typeof n.wake === 'number') ? n.wake : null;
+    S.quests = n.quests.filter(function(id){ return typeof id === 'string' && qById(id); });
+    S.done = (n.done && typeof n.done === 'object') ? n.done : {};
+    S.round = Math.max(0, Math.min(14, num(n.round, 0)));
+    S.best = n.best || null; S.worst = n.worst || null;
+    S.usedCrisis = Array.isArray(n.usedCrisis) ? n.usedCrisis : [];
+    S.settled = null; S.resultSaved = false; S.phase = 'pick'; S.lockUntil = 0;
+    S.focus = clamp(S.focus + (DIFFS[S.diff] || DIFFS.normal).decay);   // renderRound 会再扣一次，先补回来
+    ROUNDS = buildRounds();
+    // 难度按钮跟着快照走，避免日后回开场页时显示与实际不符
+    try{
+      for(var i=0;i<diffBtns.length;i++){
+        var onD = diffBtns[i].getAttribute('data-d') === S.diff;
+        diffBtns[i].classList.toggle('on', onD);
+        diffBtns[i].setAttribute('aria-pressed', onD ? 'true' : 'false');
+      }
+    }catch(e){}
+    $('hudBoss').textContent = 'BOSS · ' + ((S.boss && S.boss.name) || '未设定');
+    show('screen-day');
+    renderRound();
+    toast('接着上一局 · 第 ' + (S.round + 1) + ' / ' + ROUNDS.length + ' 回合', 2600, true);
+  }catch(e){ clearResume(); }
+})();
 </script>
 </body>
 </html>
