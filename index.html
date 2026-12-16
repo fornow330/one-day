@@ -714,13 +714,13 @@
         <span class="track"><span class="fill boss" id="bBoss" style="transform:scaleX(1.0)"></span></span>
       </div>
       <div class="buffs">
-        <span class="buff flow" id="buffFlow">心流</span>
+        <span class="buff flow" id="buffFlow" title="专注 ≥85：这一步额外加伤害">心流</span>
         <span class="buff combo" id="buffCombo">连击 ×2</span>
-        <span class="buff tired" id="buffTired">透支</span>
+        <span class="buff tired" id="buffTired" title="精力 ≤15：伤害 ×0.6，信念收益减半">透支</span>
         <span class="buff crash" id="buffCrash">宕机 · 下回合减半</span>
-        <span class="buff noise" id="buffNoise">杂念 ×1</span>
-        <span class="buff union" id="buffUnion">知行合一</span>
-        <span class="buff split" id="buffSplit">知行分裂</span>
+        <span class="buff noise" id="buffNoise" title="每层杂念让伤害 −10%，最多 −30%；休息可以清一层">杂念 ×1</span>
+        <span class="buff union" id="buffUnion" title="知行 ≥78：伤害 ×1.18">知行合一</span>
+        <span class="buff split" id="buffSplit" title="知行 ≤32：伤害 ×0.78，硬推时还会掉信念">知行分裂</span>
         <span class="buff clear" id="buffClear">已通关</span>
       </div>
     </div>
@@ -800,7 +800,7 @@ var IDENTITIES = [
   {id:'maker', name:'手艺人', desc:'靠作品说话。今天只认「做出来了没有」。', bonus:{focus:8}, title:'专注的手艺人',
    passive:'flow', passiveText:'心流时伤害加成全身份最高，专注越满越狠'},
   {id:'operator', name:'经营者', desc:'靠系统和关系说话。今天只认「推进了一格没有」。', bonus:{faith:8}, title:'冷静的经营者',
-   passive:'faith', passiveText:'所有「信念 +」收益 ×1.5'},
+   passive:'faith', passiveText:'选项里的「信念 +」收益 ×1.5'},
   {id:'monk', name:'修行者', desc:'靠身体和专注说话。今天只认「稳住没有」。', bonus:{energy:10}, title:'稳定的修行者',
    passive:'save', passiveText:'精力消耗更少（约 −15%）'},
   {id:'learner', name:'学徒', desc:'靠学得快说话。今天只认「今天会不会了」。', bonus:{focus:4,energy:4}, title:'上瘾的学徒',
