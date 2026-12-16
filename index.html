@@ -4,8 +4,8 @@
   Copyright (C) 2026 fornow330
   SPDX-License-Identifier: GPL-3.0-or-later
   源码：https://github.com/fornow330/one-day
-  本文件即完整源码：单文件、零依赖、无构建。可自由学习、修改、再分发；
-  再分发衍生作品时须同样以 GPL-3.0 开放源码并保留本声明。
+  本文件即完整源码：可直接复制、修改、再分发。
+  再分发衍生作品时，请保留本头部注释与 GPL-3.0 许可声明。
 -->
 <html lang="zh-CN">
 <head>
@@ -631,7 +631,7 @@
         <span class="dn">日常</span><span class="dd">精力 60 · 专注 −4 · BOSS 155</span>
       </button>
       <button class="diff" data-d="hard" aria-pressed="false">
-        <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 158</span>
+        <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 186</span>
       </button>
     </div>
 
@@ -866,7 +866,7 @@ var CRISES = [
 
 var DIFFS = {
   normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:155, decay:4, cost:1.0,  dmg:3.2},
-  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:158, decay:5, cost:1.10, dmg:5.4}
+  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:186, decay:5, cost:1.10, dmg:4.4}
 };
 
 /* ================= 状态 ================= */
@@ -1550,7 +1550,7 @@ function renderRound(){
   // 精力耗尽：被迫停机一次
   if(S.energy <= 0 && S.round > 0){
     S.energy = 20; S.faith = clamp(S.faith - 6); S.noise = Math.min(3, S.noise + 1);
-    toast('精力耗尽：被迫停二十分钟，信念 −6、杂念 +1');
+    toast('精力耗尽：停二十分钟，精力回 20、信念 −6、杂念 +1；下回合效果减半');
   }
 
   var view = {time:r.time, tag:r.tag, text:r.text, opts:r.opts, crisis:false, _ri:S.round};
