@@ -1129,9 +1129,12 @@ function renderFoot(){
     btn = document.getElementById('nextStep');
     btn.addEventListener('click', function(){
       if(this.hasAttribute('disabled')) return;
+      if(!this.isConnected) return;             // 已经切屏：按钮从文档里拿掉了，连点不该再提交一次
+      var st0 = STEPS[stepIdx];
+      if(!st0 || !st0.pick) return;
       var list = [];
       for(var i=0;i<picked.length;i++){ var qi = QUESTS[picked[i]]; if(qi) list.push(qi.id); }
-      STEPS[stepIdx].pick(list);
+      st0.pick(list);
       beep(880,0.12,'sine',0.05);
       advance();
     });
@@ -1848,7 +1851,11 @@ $('backBtn').addEventListener('click', function(){
   stepIdx--; beep(420,0.06,'sine',0.03); renderStep();
 });
 
-$('againBtn').addEventListener('click', function(){ startDay(); });
+$('againBtn').addEventListener('click', function(){
+  if(performance.now() < (S.againLock || 0)) return;   // 双击会白开一局
+  S.againLock = performance.now() + 400;
+  startDay();
+});
 $('resetBtn').addEventListener('click', function(){
   stepIdx = 0; picked = []; leverSel = [];
   resetPicks();
