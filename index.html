@@ -591,10 +591,17 @@
     #screen-intro .foot-note{font-size:8.5px;line-height:1.3;margin:1px 0 0;letter-spacing:.04em}
     #screen-intro .foot-note + .foot-note{margin-top:1px}
   }
+  /* 320×340 这类极矮窄屏：白天选完一个选项后，结果区会多出 6px。
+     压掉 chip 的上下内边距与两处小间距即可回到首屏内。 */
+  @media (max-height:340px){
+    .chip{padding-top:0;padding-bottom:0}
+    #resZone .delta{margin-bottom:2px}
+    #screen-day .quests{margin-top:1px;padding-top:1px}
+  }
 </style>
 </head>
 <body>
-<button class="mute" id="muteBtn" aria-label="关闭音效" aria-pressed="true"><span id="muteIcon">🔊</span></button>
+<button class="mute" id="muteBtn" aria-label="音效" aria-pressed="true" title="关闭音效"><span id="muteIcon">🔊</span></button>
 <div class="wrap">
 
   <!-- ===== 开场 ===== -->
@@ -621,7 +628,7 @@
 
     <div class="diffrow" id="diffRow">
       <button class="diff on" data-d="normal" aria-pressed="true">
-        <span class="dn">日常</span><span class="dd">精力 60 · 专注每回合 −4</span>
+        <span class="dn">日常</span><span class="dd">精力 60 · 专注 −4 · BOSS 155</span>
       </button>
       <button class="diff" data-d="hard" aria-pressed="false">
         <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 158</span>
@@ -921,8 +928,11 @@ function paintMute(){
   var b = document.getElementById('muteBtn'), ic = document.getElementById('muteIcon');
   if(ic) ic.textContent = S.sound ? '🔊' : '🔇';
   if(!b) return;
+  // label 说「这是什么」（音效），pressed 说「现在开没开」；「点击会怎样」放 title，
+  // 免得读屏读成「关闭音效，已按下」而实际音效是开的
   b.setAttribute('aria-pressed', S.sound ? 'true' : 'false');
-  b.setAttribute('aria-label', S.sound ? '关闭音效' : '开启音效');
+  b.setAttribute('aria-label', '音效');
+  b.setAttribute('title', S.sound ? '关闭音效' : '开启音效');
 }
 try{ if(localStorage.getItem(SKEY) === '0') S.sound = false; }catch(e){}
 paintMute();
@@ -940,7 +950,7 @@ function $(id){
   if(!el || !el.isConnected){ el = _elCache[id] = document.getElementById(id); }
   return el;
 }
-function clamp(v){ return Math.max(0, Math.min(100, Math.round(v))); }
+function clamp(v){ v = +v; if(v !== v) return 0; if(v === Infinity) return 100; if(v === -Infinity) return 0; return Math.max(0, Math.min(100, Math.round(v))); }
 function num(v, d){ return (typeof v === 'number' && isFinite(v)) ? v : d; }
 var _screens = null;
 /* 每个屏对应一句标签页标题：切屏时同步，避免回到开场页还挂着上一局的「回合 15/15」 */
@@ -953,7 +963,8 @@ var TITLES = {
 function show(id){
   if(!_screens || !_screens.length || !_screens[0].isConnected) _screens = document.querySelectorAll('.screen');
   for(var i=0;i<_screens.length;i++) _screens[i].classList.remove('on');
-  var tgt = $(id); if(!tgt) return;
+  var tgt = $(id);
+  if(!tgt){ tgt = $('screen-intro'); if(!tgt) return; id = 'screen-intro'; }   // 目标 id 写错也别白屏
   tgt.classList.add('on');
   if(TITLES[id]) { try{ document.title = TITLES[id]; }catch(e0){} }
   try{
@@ -969,7 +980,6 @@ function toast(msg){
   toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 2100);
 }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function findQuest(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return i; return 0; }
 function qById(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return QUESTS[i]; return null; }
 
 /* ================= 历史记录 ================= */
