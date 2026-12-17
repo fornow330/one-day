@@ -1086,6 +1086,11 @@ function loadResume(){
   var okAnti = n.anti && typeof n.anti.short === 'string' && typeof n.anti.t === 'string';
   if(!okBoss || !okId || !okGoal || !okAnti || !Array.isArray(n.quests) || !n.done){ clearResume(); return null; }
   if(!(typeof n.round === 'number' && n.round >= 0 && n.round < 15)){ clearResume(); return null; }
+  var numOk = ['energy','focus','faith','know','bossHP','bossMax'];
+  for(var ni=0;ni<numOk.length;ni++){
+    if(typeof n[numOk[ni]] !== 'number' || !isFinite(n[numOk[ni]])){ clearResume(); return null; }
+  }
+  if(n.bossMax <= 0 || n.bossHP < 0 || n.bossHP > n.bossMax){ clearResume(); return null; }
   var v = st.v;
   if(v && !(Array.isArray(v.opts) && v.opts.length && typeof v.text === 'string' && typeof v.tag === 'string')) v = null;
   return {s:n, v:v};
@@ -1274,7 +1279,7 @@ function buildRounds(){
         {lb:'硬啃四十分钟，哪怕只推进一点点', kind:'push', e:{energy:-16,boss:14}, tags:['first'],
          res:'你没有解决它，但你把它从「可怕」变成了「具体」。具体就能下手。'},
         {lb:'先换一件更舒服的小事做', kind:'drift', e:{energy:-8,boss:3,faith:-4}, tags:[],
-         res:'桌面清了，邮件回了，最容易的那格血没掉。'},
+         res:'桌面清了，邮件回了，最容易的那格血只蹭掉一点皮——进度条几乎没动。'},
         {lb:'去问人、去搜答案，花十五分钟', kind:'push', e:{energy:-6,boss:7,focus:-2}, tags:['ask'],
          res:'你找到了别人踩过的坑。绕路也是一种推进。'}
       ]},
@@ -1753,6 +1758,8 @@ function computeResult(){
   S.bossMax = S.bossMax || 100;
   S.maxCombo = S.maxCombo || 0;
   S.know = (typeof S.know === 'number' && isFinite(S.know)) ? S.know : 44;
+  S.faith = (typeof S.faith === 'number' && isFinite(S.faith)) ? S.faith : 0;
+  S.energy = (typeof S.energy === 'number' && isFinite(S.energy)) ? S.energy : 0;
   var maxHP = S.bossMax;
   var total = S.quests.length || 3, doneN = 0;
   for(var i=0;i<S.quests.length;i++) if(S.done[S.quests[i]]) doneN++;
@@ -1790,8 +1797,13 @@ function computeResult(){
     grade = 'D'; title = '忙了一整天，但没有一天';
     verdict = '你的时间被切成了碎片，信念跌到谷底。今天不是没做事，是没做成自己的事。明天只设一件事，把它放在第一个小时。';
   } else if(S.know <= 32 && progress < 45){
-    grade = 'C'; title = '知道很多，做出来很少';
-    verdict = '你今天输入了不少：攻略、方法、别人的经验。但「<b>' + esc(S.boss.name) + '</b>」几乎没动——王阳明说得更狠：<b>知而不行，只是未知</b>。明天不要再看新东西，先把昨天知道的那一件做三分钟。';
+    if(progress < 8){                      // 那件事几乎没动过：不是「输入太多」，是压根没开始
+      grade = 'C'; title = '今天没有落地';
+      verdict = '「<b>' + esc(S.boss.name) + '</b>」几乎一点没动。今天不是被谁打断，是一直没真正开始——休息、回消息、等状态，都比它容易。明天不用做多，从「<b>' + esc(S.boss.first) + '</b>」开始，只做三分钟。';
+    }else{
+      grade = 'C'; title = '知道很多，做出来很少';
+      verdict = '你今天输入了不少：攻略、方法、别人的经验。但「<b>' + esc(S.boss.name) + '</b>」几乎没动——王阳明说得更狠：<b>知而不行，只是未知</b>。明天不要再看新东西，先把昨天知道的那一件做三分钟。';
+    }
   } else if(score >= 86){
     grade = 'S'; title = S.identity ? S.identity.title : '今天的你';
     verdict = '这一天几乎没有被切碎，到了晚上还剩着力气——只差最后一格。这种日子重复三十次，一年就换了。';
