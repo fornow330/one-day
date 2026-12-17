@@ -1009,7 +1009,8 @@ function show(id){
 }
 var toastTimer = null;
 function toast(msg, dur, wrap){
-  var el = $('toast'); el.textContent = msg;
+  var el = $('toast'); if(!el) return;
+  el.textContent = msg;
   el.className = 'toast' + (wrap ? ' wrap' : '') + ' on';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ el.classList.remove('on'); }, dur || 2100);
@@ -1064,7 +1065,12 @@ function saveResume(){
   if(!(S.phase === 'pick' || S.phase === 'settle')) return;
   if(!S.boss || !S.identity || !S.anti || !S.goal) return;
   if(!(S.round >= 0 && S.round < ROUNDS.length)) return;
-  try{ localStorage.setItem(RKEY, JSON.stringify({ver:1, s:S})); }catch(e){}
+  // 连本回合那张突发卡一起存：不存的话，续局后这一回合会重新摇一次骰子，
+  // 原本的危机回合可能变成普通回合（那张危机这一局就再也出不来了）
+  var v = (VIEW && VIEW._ri === S.round)
+    ? {crisis: !!VIEW.crisis, tag: VIEW.tag, text: VIEW.text, opts: VIEW.opts}
+    : null;
+  try{ localStorage.setItem(RKEY, JSON.stringify({ver:1, s:S, v:v})); }catch(e){}
 }
 function loadResume(){
   var raw = null;
@@ -1074,9 +1080,15 @@ function loadResume(){
   try{ st = JSON.parse(raw); }catch(e){ clearResume(); return null; }
   var n = st && st.s;
   if(!st || st.ver !== 1 || !n || n.phase === 'result'){ clearResume(); return null; }
-  if(!n.boss || !n.identity || !n.anti || !n.goal || !Array.isArray(n.quests) || !n.done){ clearResume(); return null; }
+  var okBoss = n.boss && typeof n.boss.name === 'string' && typeof n.boss.first === 'string';
+  var okId   = n.identity && typeof n.identity.name === 'string';
+  var okGoal = n.goal && typeof n.goal.short === 'string' && typeof n.goal.t === 'string';
+  var okAnti = n.anti && typeof n.anti.short === 'string' && typeof n.anti.t === 'string';
+  if(!okBoss || !okId || !okGoal || !okAnti || !Array.isArray(n.quests) || !n.done){ clearResume(); return null; }
   if(!(typeof n.round === 'number' && n.round >= 0 && n.round < 15)){ clearResume(); return null; }
-  return n;
+  var v = st.v;
+  if(v && !(Array.isArray(v.opts) && v.opts.length && typeof v.text === 'string' && typeof v.tag === 'string')) v = null;
+  return {s:n, v:v};
 }
 
 function renderHist(){
@@ -1230,10 +1242,14 @@ function buildRounds(){
   S.boss = S.boss || BOSSES[0];
   S.goal = S.goal || GOALS[0];
   S.anti = S.anti || ANTIS[0];
-  var b = S.boss, g = S.goal, a = S.anti;
+  var b = S.boss || BOSSES[0], g = S.goal || GOALS[0], a = S.anti || ANTIS[0];
+  var bf = (b && b.first) || '先把它打开看一眼';
+  var bo = (b && b.obstacle) || '你说不清它到底难在哪';
+  var gs = (g && g.short) || '一年后想要的样子';
+  var as = (a && a.short) || '变成自己不想成为的那种人';
   return [
     { time:'07:20', tag:'出门前',
-      text:'你在桌前坐下。屏幕上还是那句没写出来的「<b>'+esc(b.first)+'</b>」。窗外刚开始有车声。',
+      text:'你在桌前坐下。屏幕上还是那句没写出来的「<b>'+esc(bf)+'</b>」。窗外刚开始有车声。',
       opts:[
         {lb:'把手机放到另一个房间，开始 90 分钟纯专注', kind:'push', e:{energy:-20,boss:20}, tags:['hard','first','act'],
          res:'前二十分钟很难受，第四十分钟你忘了时间。这是今天最值钱的一段。'},
@@ -1253,7 +1269,7 @@ function buildRounds(){
          res:'下车的时候你有点烦，但说不清在烦什么。'}
       ]},
     { time:'09:10', tag:'第一个坑',
-      text:'第一个坑来了：<b>'+esc(b.obstacle)+'</b>。',
+      text:'第一个坑来了：<b>'+esc(bo)+'</b>。',
       opts:[
         {lb:'硬啃四十分钟，哪怕只推进一点点', kind:'push', e:{energy:-16,boss:14}, tags:['first'],
          res:'你没有解决它，但你把它从「可怕」变成了「具体」。具体就能下手。'},
@@ -1323,9 +1339,9 @@ function buildRounds(){
          res:'视线干净了，脑子也跟着空出一块地方。'}
       ]},
     { time:'15:40', tag:'低谷',
-      text:'你开始怀疑「<b>'+esc(g.short)+'</b>」。进度看起来太小了，小到像没发生。',
+      text:'你开始怀疑「<b>'+esc(gs)+'</b>」。进度看起来太小了，小到像没发生。',
       opts:[
-        {lb:'把「'+a.short+'」在脑子里放十秒，然后硬撑四十分钟'   /* lb 走 textContent，不能再 esc，否则双重转义 */, kind:'push', e:{energy:-18,boss:13,faith:10}, tags:['hard'],
+        {lb:'把「'+as+'」在脑子里放十秒，然后硬撑四十分钟'   /* lb 走 textContent，不能再 esc，否则双重转义 */, kind:'push', e:{energy:-18,boss:13,faith:10}, tags:['hard'],
          res:'恐惧比愿望更好用。你带着一点怒气，打掉了今天最难的那格血。'},
         {lb:'关掉电脑，睡二十分钟', kind:'rest', e:{energy:16,focus:6}, tags:[],
          res:'醒来时世界没变，但你重新能看清楚了。'},
@@ -1611,14 +1627,15 @@ function renderRound(){
   // 精力耗尽：被迫停机一次
   if(S.energy <= 0 && S.round > 0){
     S.energy = 20; S.faith = clamp(S.faith - 6); S.noise = Math.min(3, S.noise + 1);
-    toast('精力耗尽：停二十分钟，精力回 20、信念 −6、杂念 +1；下回合效果减半');
+    toast('精力耗尽：停二十分钟，精力回 20、信念 −16（宕机 −10、停机 −6）、杂念 +1；下回合效果减半', 3200, true);
   }
 
   var view = {time:r.time, tag:r.tag, text:r.text, opts:r.opts, crisis:false, _ri:S.round};
-  if(r.crisis && (VIEW && VIEW._ri === S.round && VIEW.crisis ? true : Math.random() < 0.55)){
-    if(VIEW && VIEW._ri === S.round && VIEW.crisis){          // 同一回合重渲染：复用那次突发，别换一张
+  var decided = !!(VIEW && VIEW._ri === S.round);
+  if(r.crisis && (decided ? VIEW.crisis : Math.random() < 0.55)){
+    if(decided && VIEW.crisis){          // 同一回合重渲染 / 断点续局：复用那次突发，别换一张、也别摇没了
       view.tag = VIEW.tag; view.text = VIEW.text; view.opts = VIEW.opts; view.crisis = true;
-    }else{
+    }else if(!decided){
       if(!S.usedCrisis) S.usedCrisis = [];
       var pool = [];
       for(var ci=0;ci<CRISES.length;ci++) if(S.usedCrisis.indexOf(ci) < 0) pool.push(ci);
@@ -1791,7 +1808,7 @@ function computeResult(){
     grade = 'D'; title = '今天没有开始';
     verdict = '你的一天被切成了碎片，没剩下多少是自己说了算的时间。别急着自责——明天开局第一个动作，就照着「<b>' + esc(S.boss.first) + '</b>」来。';
   }
-  if(questDmg > 0) verdict += '<br><br><b>三个杠杆全部命中</b>——收尾时 BOSS 额外掉了一格血。';
+  if(questDmg > 0) verdict += '<br><br><b>三个杠杆全部命中</b>——收尾时 BOSS 额外掉了 ' + questDmg + ' 血。';
   if(S.crashed > 0) verdict += '<br><br>今天宕机了 <b>' + S.crashed + '</b> 次——精力见底那回合，之后一整回合的收益都会被砍半。';
 
 
@@ -1989,8 +2006,9 @@ else setTimeout(renderHist, 80);
 
 /* 上次没打完就离开（切走被回收、刷新、误关）：直接回到那一回合 */
 (function tryResume(){
-  var n = loadResume();
-  if(!n) return;
+  var loaded = loadResume();
+  if(!loaded) return;
+  var n = loaded.s, nv = loaded.v;
   try{
     S.diff = (n.diff === 'hard') ? 'hard' : 'normal';
     S.energy = (typeof n.energy === 'number' && isFinite(n.energy)) ? n.energy : 60;
@@ -2020,6 +2038,8 @@ else setTimeout(renderHist, 80);
         diffBtns[i].setAttribute('aria-pressed', onD ? 'true' : 'false');
       }
     }catch(e){}
+    // 把这次突发的决定交回给 renderRound（_ri 对齐当前回合即视为「本回合已定」）
+    VIEW = nv ? {_ri:S.round, crisis:!!nv.crisis, tag:nv.tag, text:nv.text, opts:nv.opts} : null;
     $('hudBoss').textContent = 'BOSS · ' + ((S.boss && S.boss.name) || '未设定');
     show('screen-day');
     renderRound();
