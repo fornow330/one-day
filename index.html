@@ -882,7 +882,7 @@ var CRISES = [
      {lb:'停下来，吃药，躺二十分钟', kind:'rest', e:{energy:16,focus:4,faith:2}, tags:['water','body'],
       res:'二十分钟后你活过来了。这不是浪费时间，这是把工具修好。'},
      {lb:'硬撑，靠意志力继续', kind:'push', e:{energy:-14,focus:-8,faith:-4,boss:6},
-      res:'你多打了一格血，代价是后面三回合都在雾里。'},
+      res:'你多打了一格血，代价是专注被抽走了——接下来两回合都得先把它捞回来。'},
      {lb:'灌一杯咖啡，假装没事', kind:'push', e:{energy:6,focus:-8,faith:-5,boss:5},
       res:'心跳快了，手在抖，注意力散了。但你额外交出了半页东西。'}
    ]},
@@ -1266,7 +1266,7 @@ function buildRounds(){
     { time:'08:10', tag:'路上',
       text:'路上四十分钟，没有人能找到你。这是今天唯一一段免费的时间。',
       opts:[
-        {lb:'把今天的第一步想清楚，在备忘录里写三行', kind:'push', e:{focus:2,faith:4,energy:-2}, tags:['write'],
+        {lb:'把今天的第一步想清楚，在备忘录里写三行', kind:'push', e:{focus:6,faith:4,energy:-2}, tags:['write'],
          res:'到站的时候，你已经知道第一句该写什么了。'},
         {lb:'闭眼靠一会儿，什么都不想', kind:'rest', e:{energy:10,focus:6}, tags:[],
          res:'四十分钟的空白。下车时你比上车时清醒。'},
@@ -1447,9 +1447,10 @@ function applyE(e, tags, kind, isWake){
   // 难度：精力消耗上调
   if(de < 0) de = -Math.round(-de * diff.cost);
   if(de < 0 && pid === 'save') de = -Math.round(-de * 0.85);
-  if(df > 0 && pid === 'learn') df += 4;
+  var learnBonus = (df > 0 && pid === 'learn') ? 4 : 0;   // 学徒的 +4 最后再加，别被休息翻倍乘成 26
   if(kind === 'push') df -= 4;
   if((kind === 'rest' || kind === 'social') && df > 0 && !isWake) df = Math.round(df * 2);   // 醒来那一分钟不翻倍
+  df += learnBonus;
   if(dfa > 0 && pid === 'faith') dfa = Math.round(dfa * 1.5);
 
   // 宕机余波：本回合一切收益减半
@@ -1806,7 +1807,7 @@ function computeResult(){
     }
   } else if(score >= 86){
     grade = 'S'; title = S.identity ? S.identity.title : '今天的你';
-    verdict = '这一天几乎没有被切碎，到了晚上还剩着力气——只差最后一格。这种日子重复三十次，一年就换了。';
+    verdict = '这一天几乎没有被切碎，到了晚上' + (S.energy >= 40 ? '还剩着力气' : '力气用得干干净净') + '——只差最后一格。这种日子重复三十次，一年就换了。';
   } else if(score >= 70){
     grade = 'A'; title = S.identity ? S.identity.title : '今天的你';
     verdict = '这一天是站着的。你推进了「<b>' + esc(S.boss.name) + '</b>」，也守住了几个不该让的边界。差的那点，多半是精力分配。';
@@ -2040,7 +2041,9 @@ else setTimeout(renderHist, 80);
     S.best = n.best || null; S.worst = n.worst || null;
     S.usedCrisis = Array.isArray(n.usedCrisis) ? n.usedCrisis : [];
     S.settled = null; S.resultSaved = false; S.phase = 'pick'; S.lockUntil = 0;
-    S.focus = clamp(S.focus + (DIFFS[S.diff] || DIFFS.normal).decay);   // renderRound 会再扣一次，先补回来
+    // renderRound 会在 round>0 时扣一次 decay，所以只有那时才需要先补回来；
+    // 第 1 回合本来就不扣，补了会让反复刷新白涨专注
+    if(S.round > 0) S.focus = clamp(S.focus + (DIFFS[S.diff] || DIFFS.normal).decay);
     ROUNDS = buildRounds();
     // 难度按钮跟着快照走，避免日后回开场页时显示与实际不符
     try{
