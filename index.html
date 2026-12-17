@@ -402,7 +402,7 @@
     #screen-setup .opts:not(.grid2){display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
     #screen-setup .opts:not(.grid2) .opt{padding:6px 10px}
     #screen-setup .opts.grid2{gap:3px}
-    #screen-setup .opts.grid2 .opt{min-height:22px;padding:1px 9px}
+    #screen-setup .opts.grid2 .opt{min-height:24px;padding:2px 9px}
     #screen-setup .opts.grid2 .opt .lb{font-size:11.5px}
     #screen-setup .q{font-size:18px;margin:4px 0 2px}
     #screen-setup .hint{font-size:11px;margin-bottom:5px}
@@ -512,7 +512,7 @@
     #screen-setup .q{font-size:16px;margin:3px 0 2px}
     #screen-setup .hint{font-size:10px;margin-bottom:3px}
     #screen-setup .opts.grid2{gap:2px}
-    #screen-setup .opts.grid2 .opt{min-height:20px;padding:0 8px}
+    #screen-setup .opts.grid2 .opt{min-height:24px;padding:2px 8px}
     #screen-setup .opts.grid2 .opt .lb{font-size:11px}
     #screen-setup .setup-head{margin-bottom:2px}
     #screen-setup .setup-foot{margin-top:4px}
@@ -1419,7 +1419,7 @@ function startDay(){
   S.done={}; S.round=0; S.best=null; S.worst=null; S.usedCrisis=[];
 
   if(S.identity){
-    var bb = S.identity.bonus;
+    var bb = (S.identity && S.identity.bonus) || {};
     if(bb.energy) S.energy = clamp(S.energy + bb.energy);
     if(bb.focus)  S.focus  = clamp(S.focus  + bb.focus);
     if(bb.faith)  S.faith  = clamp(S.faith  + bb.faith);
@@ -1806,10 +1806,10 @@ function computeResult(){
       verdict = '你今天输入了不少：攻略、方法、别人的经验。但「<b>' + esc(S.boss.name) + '</b>」几乎没动——王阳明说得更狠：<b>知而不行，只是未知</b>。明天不要再看新东西，先把昨天知道的那一件做三分钟。';
     }
   } else if(score >= 86){
-    grade = 'S'; title = S.identity ? S.identity.title : '今天的你';
+    grade = 'S'; title = (S.identity && S.identity.title) || '今天的你';
     verdict = '这一天几乎没有被切碎，到了晚上' + (S.energy >= 40 ? '还剩着力气' : '力气用得干干净净') + '——只差最后一格。这种日子重复三十次，一年就换了。';
   } else if(score >= 70){
-    grade = 'A'; title = S.identity ? S.identity.title : '今天的你';
+    grade = 'A'; title = (S.identity && S.identity.title) || '今天的你';
     verdict = '这一天是站着的。你推进了「<b>' + esc(S.boss.name) + '</b>」，也守住了几个不该让的边界。差的那点，多半是精力分配。';
   } else if(score >= 52){
     grade = 'B'; title = '还没被打散的人';
@@ -2034,6 +2034,12 @@ else setTimeout(renderHist, 80);
     S.combo = num(n.combo, 0); S.maxCombo = num(n.maxCombo, 0); S.noise = num(n.noise, 0);
     S.crashNext = !!n.crashNext; S.crashed = num(n.crashed, 0);
     S.identity = n.identity; S.goal = n.goal; S.anti = n.anti; S.boss = n.boss;
+    if(S.identity){                       // 老档案可能只存了 name，补齐被动和称号
+      if(!S.identity.bonus || typeof S.identity.bonus !== 'object') S.identity.bonus = {};
+      if(typeof S.identity.title !== 'string' || !S.identity.title) S.identity.title = '今天的你';
+      if(typeof S.identity.passive !== 'string') S.identity.passive = '';
+      if(typeof S.identity.passiveText !== 'string') S.identity.passiveText = '';
+    }
     S.wake = (typeof n.wake === 'number') ? n.wake : null;
     S.quests = n.quests.filter(function(id){ return typeof id === 'string' && qById(id); });
     S.done = (n.done && typeof n.done === 'object') ? n.done : {};
