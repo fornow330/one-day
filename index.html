@@ -206,18 +206,6 @@
   .buff.union{color:#8fd3bd;border:1px solid rgba(79,156,134,.5);background:rgba(79,156,134,.12)}
   .buff.split{color:#e0a2a0;border:1px solid rgba(190,90,90,.45);background:rgba(190,90,90,.1)}
   .buff.clear{color:var(--amber);border:1px solid rgba(232,176,75,.5);background:rgba(232,176,75,.12)}
-  .buff.boost{color:#f0c469;border:1px solid rgba(240,196,105,.55);background:rgba(240,196,105,.14)}
-  .redeem-row{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:7px 0 0}
-  .redeem-row #redeemBox{display:none}
-  .redeem-row #redeemBox.on{display:flex}
-  .redeem-row.open #redeemBtn{display:none}
-  .redeem-row input{flex:0 1 150px;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--line-soft);color:var(--text);border-radius:8px;padding:6px 10px;font-size:12px;font-family:var(--sans);outline:none}
-  .redeem-row input:focus{border-color:rgba(232,176,75,.55)}
-  .redeem-row input::placeholder{color:#6f6a62}
-  .redeem-row .mini{background:transparent;border:1px solid var(--line-soft);color:var(--dim);border-radius:8px;padding:6px 11px;font-size:11.5px;font-family:var(--sans);cursor:pointer;letter-spacing:.04em;min-height:32px}
-  .redeem-row .mini:hover{color:var(--text);border-color:rgba(232,176,75,.4)}
-  .redeem-row .mini{position:relative}
-  .redeem-row .mini::after{content:"";position:absolute;left:-6px;right:-6px;top:-5px;bottom:-5px}
   .scene-tag.crisis{color:#e07a56}
 
   /* ===== 事件卡 ===== */
@@ -442,9 +430,6 @@
     .diff{padding:8px 10px}
     .hist{margin:8px 0}
     .foot-note{margin-top:8px}
-    .redeem-row{margin-top:4px}
-    .redeem-row .mini{padding:4px 9px;min-height:25px;font-size:11px}
-    .redeem-row input{padding:4px 8px;font-size:11.5px;flex-basis:126px}
     .disclaimer{margin-top:4px;font-size:9px;line-height:1.45}
     /* 极矮屏：结算页再收一层，C/D 这种长评语也要一屏 */
     .grade-row{margin:2px 0 3px}
@@ -638,9 +623,6 @@
     #screen-intro #startBtn{margin-bottom:5px}
     #screen-intro .brief{font-size:10px;line-height:1.32;margin:0 0 2px}
     #screen-intro .foot-note{font-size:8.5px;line-height:1.3;margin:1px 0 0;letter-spacing:.04em}
-    #screen-intro .redeem-row{margin-top:3px}
-    #screen-intro .redeem-row .mini{min-height:22px;padding:3px 8px;font-size:10px}
-    #screen-intro .redeem-row input{padding:3px 7px;font-size:11px}
     #screen-intro .foot-note + .foot-note{margin-top:1px}
   }
   /* 320×340 这类极矮窄屏：白天选完一个选项后，结果区会多出 6px。
@@ -649,21 +631,6 @@
     .chip{padding-top:0;padding-bottom:0}
     #resZone .delta{margin-bottom:2px}
     #screen-day .quests{margin-top:1px;padding-top:1px}
-  }
-
-  /* 极矮屏开场页：历史块与兑换入口同时出现时，再挤一档留在一屏内 */
-  @media (max-height:520px) and (min-height:341px){
-    #screen-intro .diffrow{margin:5px 0}
-    #screen-intro .diffrow .diff{padding:5px 10px}
-    #screen-intro #histBox{margin:5px 0}
-    #screen-intro .foot-note{margin-top:4px}
-    #screen-intro #startBtn{padding-top:6px;padding-bottom:6px}
-    #screen-intro .brief{line-height:1.45}
-  }
-  @media (max-height:340px){
-    #screen-intro #histBox{margin:2px 0}
-    #screen-intro .diffrow{margin:3px 0}
-    #screen-intro #startBtn{margin-bottom:3px;padding-top:5px;padding-bottom:5px}
   }
 </style>
 </head>
@@ -703,13 +670,6 @@
     </div>
 
     <button class="btn" id="startBtn">开始这一天</button>
-    <div class="redeem-row">
-      <button class="mini" id="redeemBtn" aria-expanded="false" aria-controls="redeemBox">有兑换码？</button>
-      <span id="redeemBox">
-        <input id="redeemInput" type="text" placeholder="输入兑换码" autocomplete="off" spellcheck="false" aria-label="兑换码">
-      </span>
-      <button class="mini" id="redeemGo" style="display:none">兑换</button>
-    </div>
     <p class="foot-note">灵感来自「人生即游戏」与「知行合一」 · <a href="https://github.com/fornow330/one-day" target="_blank" rel="noopener">GPL-3.0</a></p>
     <p class="foot-note disclaimer">个人非商业作品，仅作自我管理练习，不构成医疗、心理或投资建议；结果只存在你自己的浏览器里。文案由 AI 辅助创作。</p>
   </section>
@@ -764,7 +724,6 @@
         <span class="buff union" id="buffUnion" title="知行 ≥78：伤害 ×1.18">知行合一</span>
         <span class="buff split" id="buffSplit" title="知行 ≤32：伤害 ×0.78，硬推时还会掉信念">知行分裂</span>
         <span class="buff clear" id="buffClear">已通关</span>
-        <span class="buff boost" id="buffBoost" title="兑换码生效中：所有收益翻倍">双倍</span>
       </div>
     </div>
 
@@ -1017,38 +976,6 @@ document.getElementById('muteBtn').addEventListener('click', function(){
   paintMute();
   if(S.sound) beep(660,0.08,'sine',0.04);
 });
-
-/* ================= 兑换码 ================= */
-/* 补偿码：一次兑换 = 真实时间 24 小时的双倍收益窗口。
-   倍率是「再乘一层」，所以和休息时专注翻倍、心流、连击这些已有加成叠加，不互相覆盖。 */
-var BKEY = 'one_day_boost_v1';
-var CODES = { '横屏bug': 24 };
-var BOOST = null;
-function loadBoost(){
-  try{
-    var o = JSON.parse(localStorage.getItem(BKEY) || 'null');
-    if(!o || typeof o.until !== 'number' || !isFinite(o.until)) return null;
-    if(Date.now() >= o.until){ localStorage.removeItem(BKEY); return null; }
-    return o;
-  }catch(e){ return null; }
-}
-function boostMult(){
-  if(BOOST && Date.now() >= BOOST.until){
-    BOOST = null;
-    try{ localStorage.removeItem(BKEY); }catch(e){}
-  }
-  return BOOST ? 2 : 1;
-}
-function boostLeft(){
-  if(!BOOST) return '';
-  var ms = Math.max(0, BOOST.until - Date.now());
-  var h = Math.floor(ms / 3600000);
-  var m = Math.round((ms % 3600000) / 60000);
-  if(m >= 60){ h += 1; m = 0; }
-  if(h <= 0) return m + ' 分钟';
-  return h + ' 小时' + (m > 0 ? ' ' + m + ' 分' : '');
-}
-BOOST = loadBoost();
 
 /* ================= 工具 ================= */
 var _elCache = {};
@@ -1511,12 +1438,6 @@ function applyE(e, tags, kind, isWake){
     dfa = Math.round(dfa * 0.5);
   }
 
-  var bm = boostMult();
-  if(bm > 1){                                     // 兑换码：只放大收益，不放大惩罚
-    if(de > 0) de *= bm;
-    if(df > 0) df *= bm;
-    if(dfa > 0) dfa *= bm;
-  }
   S.energy = clamp(S.energy + de);
   S.focus  = clamp(S.focus  + df);
   S.faith  = clamp(S.faith  + dfa);
@@ -1550,7 +1471,6 @@ function applyE(e, tags, kind, isWake){
   if(isWake) dk = 0;                    // 醒来那一分钟不走知行的账
   else dk -= 2;                         // 潜意识每回合往回滚一点
   if(crashedNow) dk = Math.round(dk * 0.5);
-  if(bm > 1 && dk > 0) dk *= bm;
   S.know = clamp(S.know + dk);
 
   // 伤害
@@ -1581,7 +1501,6 @@ function applyE(e, tags, kind, isWake){
       var qc = qById(t); if(qc) tagged.push(qc.t);
     }
   }
-  if(bm > 1 && dmg > 0) dmg = Math.round(dmg * bm);
   S.bossHP = Math.max(0, S.bossHP - dmg);
   // 知行分裂：越打越怀疑
   if(S.know <= 32 && kind === 'push') S.faith = clamp(S.faith - 2);
@@ -1640,14 +1559,6 @@ function renderHUD(){
   hset('buffUnion','c','buff union' + (S.know >= 78 ? ' on' : ''));
   hset('buffSplit','c','buff split' + (S.know <= 32 ? ' on' : ''));
   hset('buffClear','c','buff clear' + (S.bossHP <= 0 ? ' on' : ''));
-  var bmOn = boostMult() > 1;
-  hset('buffBoost','t', bmOn ? ('双倍 · 剩 ' + boostLeft()) : '双倍');
-  if(_hudV['buffBoostTitle'] !== (bmOn ? boostLeft() : '')){
-    _hudV['buffBoostTitle'] = bmOn ? boostLeft() : '';
-    var _bb = $('buffBoost');
-    if(_bb) _bb.title = bmOn ? ('兑换码生效中：所有收益翻倍，还剩 ' + boostLeft()) : '兑换码生效中：所有收益翻倍';
-  }
-  hset('buffBoost','c', 'buff boost' + (bmOn ? ' on' : ''));
 }
 
 var _qh = null, _qKey = '';
@@ -1978,47 +1889,6 @@ $('dayOpts').addEventListener('click', function(ev){
   var idx = parseInt(b.getAttribute('data-i'), 10);
   if(!VIEW || !VIEW.opts || !VIEW.opts[idx]) return;
   choose(VIEW.opts[idx]);
-});
-
-/* 兑换码：展开输入 → 校验 → 写入 24 小时窗口 */
-$('redeemBtn').addEventListener('click', function(){
-  var on = $('redeemBox').classList.toggle('on');
-  this.parentNode.classList.toggle('open', on);
-  this.setAttribute('aria-expanded', on ? 'true' : 'false');
-  $('redeemGo').style.display = on ? '' : 'none';
-  if(on){ beep(600,0.05,'sine',0.03); try{ $('redeemInput').focus({preventScroll:true}); }catch(e){} }
-});
-$('redeemGo').addEventListener('click', function(){
-  var v = ($('redeemInput').value || '').replace(/\s/g, '');
-  if(!v){ toast('先输入兑换码'); return; }
-  var h = CODES[v];
-  if(!h){ beep(220,0.14,'sine',0.045); toast('兑换码无效', 2200); return; }
-  if(boostMult() > 1){ toast('已生效 · 还剩 ' + boostLeft(), 2600, true); return; }
-  var until = Date.now() + h * 3600 * 1000;
-  BOOST = { code:v, until:until };
-  try{ localStorage.setItem(BKEY, JSON.stringify(BOOST)); }catch(e){}
-  $('redeemInput').value = '';
-  closeRedeem();
-  renderHUD();
-  beep(880,0.14,'sine',0.05);
-  toast('兑换成功 · ' + h + ' 小时内所有收益翻倍，可与已有加成叠加', 3600, true);
-});
-function closeRedeem(){
-  $('redeemBox').classList.remove('on');
-  $('redeemBtn').parentNode.classList.remove('open');
-  $('redeemBtn').setAttribute('aria-expanded','false');
-  $('redeemGo').style.display = 'none';
-}
-/* 手机上收起：点输入框之外的任何地方（Esc 之外的兜底） */
-document.addEventListener('click', function(ev){
-  if(!$('redeemBox').classList.contains('on')) return;
-  if($('redeemBtn').parentNode.contains(ev.target)) return;
-  closeRedeem();
-});
-$('redeemInput').addEventListener('keydown', function(ev){
-  if(ev.key === 'Enter'){ ev.preventDefault(); $('redeemGo').click(); }
-  else if(ev.key === 'Escape'){ ev.preventDefault(); closeRedeem(); $('redeemBtn').focus(); }
-  ev.stopPropagation();
 });
 
 $('startBtn').addEventListener('click', function(){
