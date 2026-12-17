@@ -16,6 +16,7 @@
 <meta name="color-scheme" content="dark">
 <title>一天 · 早上六个选择（自我管理互动小工具）</title>
 <meta name="description" content="一个单文件、离线可用的自我管理互动小工具：早上做六个选择，按时段推进一天，晚上看一份复盘。非商业作品，不收集任何数据。">
+<!-- 字体异步加载：不阻塞首屏；到达后自动应用，失败则用系统字体 -->
 <style>
   :root{
     --bg:#0a0908;
@@ -474,13 +475,13 @@
     .grade{font-size:36px}
     .acts{margin-top:3px}
     .grade-row{margin:2px 0 3px}
-    .verdict{font-size:11.4px;line-height:1.44;margin:5px 0}
+    .verdict{font-size:11.4px;line-height:1.36;margin:5px 0}
     .notes{gap:1px;margin-bottom:5px}
     .notes .note{font-size:10.2px;line-height:1.38}
     .stats{gap:4px;margin-bottom:4px}
     .stat{padding:4px 6px}
     .pact{padding:6px 8px;margin-bottom:5px}
-    .pact p{font-size:11px;line-height:1.42}
+    .pact p{font-size:11px;line-height:1.34}
     .acts{gap:4px;margin-top:5px}
     .acts .btn{padding:6px 8px}
     #screen-result .grade{margin-bottom:0}
@@ -1265,7 +1266,7 @@ function buildRounds(){
     { time:'07:20', tag:'出门前',
       text:'你在桌前坐下。屏幕上还是那句没写出来的「<b>'+esc(bf)+'</b>」。窗外刚开始有车声。',
       opts:[
-        {lb:'把手机放到另一个房间，开始 90 分钟纯专注', kind:'push', e:{energy:-20,boss:20}, tags:['hard','first','act'],
+        {lb:'把手机放到另一个房间，开始一段不被打断的深度专注', kind:'push', e:{energy:-20,boss:20}, tags:['hard','first','act'],
          res:'前二十分钟很难受，第四十分钟你忘了时间。这是今天最值钱的一段。'},
         {lb:'先回一下昨晚的消息，热热身', kind:'drift', e:{energy:-6,focus:-12,faith:-6}, tags:[],
          res:'你回了六条，又冒出三条新的。热身结束，脖子先累了。'},
@@ -1322,7 +1323,7 @@ function buildRounds(){
         {lb:'找人一起吃，聊点真的（不是吐槽）', kind:'social', e:{energy:10,faith:6}, tags:['msg'],
          res:'你说清了自己在做什么。有人记住了这件事。'}
       ]},
-    { time:'12:40', tag:'你知道该怎么做',
+    { time:'13:20', tag:'你知道该怎么做',
       text:'你收藏了一份「最全攻略」，一口气看完。看完的感觉，很像已经做到了。',
       opts:[
         {lb:'关掉页面，先照第一步做三分钟', kind:'push', e:{energy:-10,boss:12,focus:2}, tags:['doit','act'],
