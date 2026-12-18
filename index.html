@@ -489,6 +489,8 @@
     .note{font-size:10px;line-height:1.35}
     #screen-result .verdict{font-size:11px;line-height:1.4;margin:4px 0}
     #screen-result .pact p{font-size:10.6px;line-height:1.36}
+    /* 320×480 这一档连引语都塞不下：宁可少一句装饰，也别让「再过一天」被挤出首屏 */
+    #screen-result .quote{display:none}
   }
   /* 矮屏下最长的那条结算文案（S+ 双追加）会把两栏布局顶出屏幕：正文再收紧一档 */
   @media (max-height:400px){
@@ -671,10 +673,10 @@
     </div>
 
     <div class="diffrow" id="diffRow">
-      <button class="diff on" data-d="normal" aria-pressed="true">
+      <button class="diff on" data-d="normal" aria-pressed="true" title="每回合专注 −4，精力消耗按原值">
         <span class="dn">日常</span><span class="dd">精力 60 · 专注 −4 · BOSS 155</span>
       </button>
-      <button class="diff" data-d="hard" aria-pressed="false">
+      <button class="diff" data-d="hard" aria-pressed="false" title="每回合专注 −5，精力消耗 ×1.1，BOSS 更厚">
         <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 186</span>
       </button>
     </div>
@@ -1094,7 +1096,8 @@ function loadResume(){
   var okId   = n.identity && typeof n.identity.name === 'string';
   var okGoal = n.goal && typeof n.goal.short === 'string' && typeof n.goal.t === 'string';
   var okAnti = n.anti && typeof n.anti.short === 'string' && typeof n.anti.t === 'string';
-  if(!okBoss || !okId || !okGoal || !okAnti || !Array.isArray(n.quests) || !n.done){ clearResume(); return null; }
+  // 杠杆一张都不剩 = 这份存档已经不可玩（结算会显示「0 / 0」），回去重选比硬接着更好
+  if(!okBoss || !okId || !okGoal || !okAnti || !Array.isArray(n.quests) || !n.quests.length || !n.done){ clearResume(); return null; }
   if(!(typeof n.round === 'number' && n.round >= 0 && n.round < 15)){ clearResume(); return null; }
   var numOk = ['energy','focus','faith','know','bossHP','bossMax'];
   for(var ni=0;ni<numOk.length;ni++){
@@ -1780,7 +1783,8 @@ function computeResult(){
   S.anti = S.anti || ANTIS[0];
   S.goal = S.goal || GOALS[0];
   S.bossMax = S.bossMax || 100;
-  S.maxCombo = S.maxCombo || 0;
+  S.bossHP = (typeof S.bossHP === 'number' && isFinite(S.bossHP)) ? Math.max(0, Math.min(S.bossMax, S.bossHP)) : S.bossMax;
+  S.maxCombo = Math.max(0, num(S.maxCombo, 0));
   S.know = (typeof S.know === 'number' && isFinite(S.know)) ? S.know : 44;
   S.faith = (typeof S.faith === 'number' && isFinite(S.faith)) ? S.faith : 0;
   S.energy = (typeof S.energy === 'number' && isFinite(S.energy)) ? S.energy : 0;
@@ -2050,15 +2054,16 @@ else setTimeout(renderHist, 80);
   var n = loaded.s, nv = loaded.v;
   try{
     S.diff = (n.diff === 'hard') ? 'hard' : 'normal';
-    S.energy = (typeof n.energy === 'number' && isFinite(n.energy)) ? n.energy : 60;
-    S.focus  = (typeof n.focus  === 'number' && isFinite(n.focus))  ? n.focus  : 50;
-    S.faith  = (typeof n.faith  === 'number' && isFinite(n.faith))  ? n.faith  : 35;
-    S.know   = (typeof n.know   === 'number' && isFinite(n.know))   ? n.know   : 44;
+    S.energy = clamp(typeof n.energy === 'number' ? n.energy : 60);
+    S.focus  = clamp(typeof n.focus  === 'number' ? n.focus  : 50);
+    S.faith  = clamp(typeof n.faith  === 'number' ? n.faith  : 35);
+    S.know   = clamp(typeof n.know   === 'number' ? n.know   : 44);
     S.knowPushes = num(n.knowPushes, 0);
     S.bossMax = num(n.bossMax, DIFFS[S.diff].bossMax);
     S.bossHP  = Math.max(0, Math.min(S.bossMax, num(n.bossHP, S.bossMax)));
-    S.combo = num(n.combo, 0); S.maxCombo = num(n.maxCombo, 0); S.noise = num(n.noise, 0);
-    S.crashNext = !!n.crashNext; S.crashed = num(n.crashed, 0);
+    S.combo = Math.max(0, num(n.combo, 0)); S.maxCombo = Math.max(0, num(n.maxCombo, 0));
+    S.noise = Math.max(0, Math.min(3, num(n.noise, 0)));
+    S.crashNext = !!n.crashNext; S.crashed = Math.max(0, num(n.crashed, 0));
     S.identity = n.identity; S.goal = n.goal; S.anti = n.anti; S.boss = n.boss;
     if(S.identity){                       // 老档案可能只存了 name，补齐被动和称号
       if(!S.identity.bonus || typeof S.identity.bonus !== 'object') S.identity.bonus = {};
