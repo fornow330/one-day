@@ -196,7 +196,7 @@
   .bossbar .hp{font-family:var(--mono);font-size:10.5px;color:var(--red)}
   .fill.boss{background:linear-gradient(90deg,#8f3320,#d9603b)}
   .buffs{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:7px}
-  .buffs:empty{display:none}
+  .buffs.none{margin-top:0}   /* 一个 buff 都没亮时不留 7px 空缝（:empty 在这里永远不成立）*/
   .buff{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;padding:2px 8px;border-radius:20px;display:none;flex:0 0 auto;white-space:nowrap;line-height:1.5}
   .buff.on{display:block}
   .buff.flow{color:#9dc0e6;border:1px solid rgba(108,155,209,.45);background:rgba(108,155,209,.1)}
@@ -727,7 +727,7 @@
         <div class="top"><span class="name" id="hudBoss">BOSS</span><span class="hp" id="hudHP">100 / 100</span></div>
         <span class="track"><span class="fill boss" id="bBoss" style="transform:scaleX(1.0)"></span></span>
       </div>
-      <div class="buffs">
+      <div class="buffs" id="hudBuffs">
         <span class="buff flow" id="buffFlow" title="专注 ≥85：这一步额外加伤害">心流</span>
         <span class="buff combo" id="buffCombo" title="连击 ≥3 且行动前专注 ≥60：额外 +6 到 +8 伤害（连击×2，封顶 8）">连击 ×2</span>
         <span class="buff tired" id="buffTired" title="精力 ≤15：伤害 ×0.6，信念收益减半">透支</span>
@@ -1602,6 +1602,9 @@ function renderHUD(){
   hset('buffUnion','c','buff union' + (S.know >= 78 ? ' on' : ''));
   hset('buffSplit','c','buff split' + (S.know <= 32 ? ' on' : ''));
   hset('buffClear','c','buff clear' + (S.bossHP <= 0 ? ' on' : ''));
+  var anyBuff = S.focus >= 85 || S.combo >= 3 || S.energy <= 15 || S.crashNext || S.noise > 0
+             || S.know >= 78 || S.know <= 32 || S.bossHP <= 0;
+  hset('hudBuffs','c','buffs' + (anyBuff ? '' : ' none'));
 }
 
 var _qh = null, _qKey = '';
@@ -1732,7 +1735,7 @@ function choose(opt){
   if(r.tagged.length) d += '<span class="chip tag">杠杆 ×' + r.tagged.length + ' ' + esc(r.tagged[0]) + (r.tagged.length>1 ? ' 等' : '') + '</span>';
   if(r.crashedNow) d += '<span class="chip dn">宕机余波</span>';
 
-  zone.innerHTML = '<div class="delta">'+d+'</div>'
+  zone.innerHTML = (d ? '<div class="delta">'+d+'</div>' : '')
     + '<p class="picked">你选了 · ' + esc(opt.lb) + '</p>'
     + '<p class="res">' + esc(opt.res) + '</p>'
     + '<button class="btn" id="contBtn">' + (S.round >= ROUNDS.length-1 ? '结束这一天' : '继续') + '</button>';
