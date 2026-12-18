@@ -1674,8 +1674,14 @@ function renderRound(){
   // 不再限制 round>0：坏存档/续局可能带着 energy=0 落在第 1 回合，
   // 那样玩家会在开局就被白扣一次宕机。醒来那一步不可能把精力扣到 0，放宽是安全的
   if(S.energy <= 0){
+    var wasCrash = S.crashNext;   // 上一回合是否已经记过宕机（applyE 里扣了 10 点信念并置了减半）
     S.energy = 20; S.faith = clamp(S.faith - 6); S.noise = Math.min(3, S.noise + 1);
-    toast('精力耗尽：停二十分钟，精力回 20、信念 −16（宕机 −10、停机 −6）、杂念 +1；下回合效果减半', 3200, true);
+    // 没走过 applyE 的宕机（续局/坏档带着 0 精力落在回合开头）：减半与计数都不能凭空消失，
+    // 否则提示写着「下回合效果减半」，实际一点没减
+    if(!wasCrash){ S.crashNext = true; S.crashed++; }
+    toast(wasCrash
+      ? '精力耗尽：停二十分钟，精力回 20、信念 −16（宕机 −10、停机 −6）、杂念 +1；下回合效果减半'
+      : '精力耗尽：停二十分钟，精力回 20、信念 −6、杂念 +1；下回合效果减半', 3200, true);
   }
 
   var view = {time:r.time, tag:r.tag, text:r.text, opts:r.opts, crisis:false, _ri:S.round};
