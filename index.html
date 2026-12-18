@@ -894,7 +894,7 @@ var CRISES = [
      {lb:'停下来，吃药，躺二十分钟', kind:'rest', e:{energy:16,focus:4,faith:2}, tags:['water'],
       res:'二十分钟后你活过来了。这不是浪费时间，这是把工具修好。'},
      {lb:'硬撑，靠意志力继续', kind:'push', e:{energy:-14,focus:-8,faith:-4,boss:6},
-      res:'你多打了一格血，代价是专注被抽走了——接下来两回合都得先把它捞回来。'},
+      res:'你多打了一格血，代价是专注被一次抽走一大截——要好几回合才捞得回来。'},
      {lb:'灌一杯咖啡，假装没事', kind:'push', e:{energy:6,focus:-8,faith:-5,boss:5},
       res:'心跳快了，手在抖，注意力散了。但你额外交出了半页东西。'}
    ]},
@@ -1425,6 +1425,12 @@ var VIEW = null;
 function startDay(){
   S.resultSaved = false;
   S.settled = null;
+  // 身份/恐惧/目标/BOSS 缺一个都不该开出一局「undefined」：正常流程必经六步，
+  // 这里只兜异常路径（旧快照、手工调用），保证任何一局都能完整打完
+  S.identity = S.identity || IDENTITIES[0];
+  S.anti = S.anti || ANTIS[0];
+  S.goal = S.goal || GOALS[0];
+  S.boss = S.boss || BOSSES[0];
   var d = DIFFS[S.diff] || DIFFS.normal;
   S.energy=num(d.energy,60); S.focus=num(d.focus,50); S.faith=num(d.faith,35); S.know=num(d.know,44); S.knowPushes=0;
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
