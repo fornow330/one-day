@@ -1349,7 +1349,7 @@ function buildRounds(){
         {lb:'定一个 25 分钟计时器，只解决一个小问题', kind:'push', e:{energy:-10,boss:9}, tags:['deep','doit'],
          res:'二十五分钟只解决了一个问题，但你把「卡住」变成了「在动」。'},
         {lb:'打开短视频，「就看五分钟」', kind:'drift', e:{energy:-4,focus:-14,faith:-8}, tags:[],
-         res:'五十分钟后你抬起头，已经不记得刚才想干什么。'},
+         res:'四十分钟后你抬起头，已经不记得刚才想干什么。'},
         {lb:'花十分钟把桌面清空，再回来继续', kind:'rest', e:{energy:-2,focus:6,faith:2}, tags:['tidy'],
          res:'视线干净了，脑子也跟着空出一块地方。'}
       ]},
@@ -1448,7 +1448,7 @@ function startDay(){
 
 function applyE(e, tags, kind, isWake){
   e = e || {}; tags = tags || [];
-  var before = {e:S.energy, f:S.focus, fa:S.faith, hp:S.bossHP, combo:S.combo, noise:S.noise};
+  var before = {e:S.energy, f:S.focus, fa:S.faith, hp:S.bossHP, combo:S.combo, noise:S.noise, k:S.know};
   var pid = S.identity ? S.identity.passive : '';
   var diff = DIFFS[S.diff] || DIFFS.normal;
 
@@ -1472,10 +1472,16 @@ function applyE(e, tags, kind, isWake){
 
   S.energy = clamp(S.energy + de);
   S.focus  = clamp(S.focus  + df);
+  var faithB = S.faith;
   S.faith  = clamp(S.faith  + dfa);
 
   // 透支：精力见底时信念收益减半
-  if(S.energy <= 15 && dfa > 0){ S.faith = clamp(S.faith - Math.round(dfa * 0.5)); }
+  // 按「实际涨了多少」扣，而不是按名义 dfa：信念已经 100 时名义收益全被 clamp 吃掉，
+  // 若照 dfa 倒扣就等于给满信念的人凭空减分
+  if(S.energy <= 15 && dfa > 0){
+    var fgain = S.faith - faithB;
+    if(fgain > 0) S.faith = clamp(S.faith - Math.round(fgain * 0.5));
+  }
 
   // 杂念：走神累积，休息清理
   // 醒来那一分钟只结算资源，不动杂念（那时还没有杂念可以清，也不该凭空加一层）
@@ -1484,7 +1490,7 @@ function applyE(e, tags, kind, isWake){
 
   // 连击
   if(kind === 'push'){ S.combo++; if(S.combo > S.maxCombo) S.maxCombo = S.combo; }
-  else if(kind === 'drift'){ S.combo = 0; }
+  else if(kind === 'drift' || kind === 'know'){ S.combo = 0; }   // 「看完再说」也不是硬推，断了连击
 
   // 知行合一：做了才涨，只想不做会掉
   var dk = 0;
@@ -1584,8 +1590,8 @@ function renderHUD(){
   hset('pbBoss','a',Math.round(100 * S.bossHP / (S.bossMax || 100))); hset('pbBoss','vt',S.bossHP + ' / ' + S.bossMax);
 
   hset('buffFlow','c','buff flow' + (S.focus >= 85 ? ' on' : ''));
-  hset('buffCombo','c','buff combo' + (S.combo >= 2 ? ' on' : ''));
-  hset('buffCombo','t','连击 ×' + S.combo);
+  hset('buffCombo','c','buff combo' + (S.combo >= 3 ? ' on' : ''));   // 追加伤害从第 3 连才开始，2 连就点亮是假信号
+  hset('buffCombo','t', S.combo > 0 ? '连击 ×' + S.combo : '连击');
   hset('buffTired','c','buff tired' + (S.energy <= 15 ? ' on' : ''));
   hset('buffCrash','c','buff crash' + (S.crashNext ? ' on' : ''));
   hset('buffNoise','c','buff noise' + (S.noise > 0 ? ' on' : ''));
@@ -1715,7 +1721,9 @@ function choose(opt){
   if(dE) d += '<span class="chip ' + (dE>0?'up':'dn') + '">精力 ' + (dE>0?'+':'') + dE + '</span>';
   if(dF) d += '<span class="chip ' + (dF>0?'up':'dn') + '">专注 ' + (dF>0?'+':'') + dF + '</span>';
   if(dA) d += '<span class="chip ' + (dA>0?'up':'dn') + '">信念 ' + (dA>0?'+':'') + dA + '</span>';
-  if(r.dk) d += '<span class="chip ' + (r.dk>0?'up':'dn') + '">知行 ' + (r.dk>0?'+':'') + r.dk + '</span>';
+  // 知行用的是「实际变化」而不是 dk 名义值：知行 100 时名义 +8 实际 0，显示 +8 是骗人
+  var dK = S.know - (typeof r.before.k === 'number' ? r.before.k : S.know);
+  if(dK) d += '<span class="chip ' + (dK>0?'up':'dn') + '">知行 ' + (dK>0?'+':'') + dK + '</span>';
   if(r.before.noise < S.noise) d += '<span class="chip dn">杂念 +' + (S.noise - r.before.noise) + '</span>';
   if(r.before.noise > S.noise) d += '<span class="chip up">杂念 −' + (r.before.noise - S.noise) + '</span>';
   if(r.tagged.length) d += '<span class="chip tag">杠杆 ×' + r.tagged.length + ' ' + esc(r.tagged[0]) + (r.tagged.length>1 ? ' 等' : '') + '</span>';
@@ -1858,7 +1866,7 @@ function renderResult(){
   $('sQuest').innerHTML = R.doneN + '<small>/' + R.total + '</small>';
   $('sCombo').innerHTML = S.maxCombo + '<small>连</small>';
   // 只把「真正有正收益」的那一步算作最佳；全是走神的一天不该被夸
-  $('resBest').innerHTML = (S.best && S.best.v > 0) ? '<b>' + esc(S.best.t) + '</b>' : '今天没有一步是往前推的。';
+  $('resBest').innerHTML = (S.best && S.best.v > 0 && S.best.t) ? '<b>' + esc(S.best.t) + '</b>' : '今天没有一步是往前推的。';
   $('resWorst').innerHTML = S.worst ? '<b>' + esc(S.worst.t) + '</b>' : '没有明显让步——这是好事。';
   $('resKnow').textContent = R.knowTxt;
 
@@ -2059,10 +2067,12 @@ else setTimeout(renderHist, 80);
       if(typeof S.identity.passiveText !== 'string') S.identity.passiveText = '';
     }
     S.wake = (typeof n.wake === 'number') ? n.wake : null;
-    S.quests = n.quests.filter(function(id){ return typeof id === 'string' && qById(id); });
+    S.quests = n.quests.filter(function(id, ix, arr){ return typeof id === 'string' && qById(id) && arr.indexOf(id) === ix; });   // 顺手去重，重复 id 会出现两张一样的杠杆卡
     S.done = (n.done && typeof n.done === 'object') ? n.done : {};
     S.round = Math.max(0, Math.min(14, num(n.round, 0)));
-    S.best = n.best || null; S.worst = n.worst || null;
+    // 结构不全的 best/worst 会让结算页显示出 undefined
+    S.best = (n.best && typeof n.best.t === 'string' && typeof n.best.v === 'number' && isFinite(n.best.v)) ? {v:n.best.v, t:n.best.t} : null;
+    S.worst = (n.worst && typeof n.worst.t === 'string' && typeof n.worst.v === 'number' && isFinite(n.worst.v)) ? {v:n.worst.v, t:n.worst.t} : null;
     S.usedCrisis = Array.isArray(n.usedCrisis) ? n.usedCrisis : [];
     S.settled = null; S.resultSaved = false; S.phase = 'pick'; S.lockUntil = 0;
     // renderRound 会在 round>0 时扣一次 decay，所以只有那时才需要先补回来；
