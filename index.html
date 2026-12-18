@@ -791,7 +791,7 @@
 <script>
 /* ================= 数据 ================= */
 var QUESTS = [
-  {id:'hard',     t:'90 分钟不碰手机'},
+  {id:'hard',     t:'四十分钟不碰手机'},
   {id:'first',    t:'先做最难的那一件'},
   {id:'msg',      t:'说清我在做什么'},
   {id:'walk',     t:'出门走 20 分钟'},
@@ -891,7 +891,7 @@ var CRISES = [
   {tag:'身体报警',
    text:'头开始疼，胃也不舒服。身体在提要求。',
    opts:[
-     {lb:'停下来，吃药，躺二十分钟', kind:'rest', e:{energy:16,focus:4,faith:2}, tags:['water','body'],
+     {lb:'停下来，吃药，躺二十分钟', kind:'rest', e:{energy:16,focus:4,faith:2}, tags:['water'],
       res:'二十分钟后你活过来了。这不是浪费时间，这是把工具修好。'},
      {lb:'硬撑，靠意志力继续', kind:'push', e:{energy:-14,focus:-8,faith:-4,boss:6},
       res:'你多打了一格血，代价是专注被抽走了——接下来两回合都得先把它捞回来。'},
@@ -1598,7 +1598,7 @@ function renderHUD(){
   hset('buffTired','c','buff tired' + (S.energy <= 15 ? ' on' : ''));
   hset('buffCrash','c','buff crash' + (S.crashNext ? ' on' : ''));
   hset('buffNoise','c','buff noise' + (S.noise > 0 ? ' on' : ''));
-  hset('buffNoise','t','杂念 ×' + S.noise);
+  hset('buffNoise','t', S.noise > 0 ? '杂念 ×' + S.noise : '杂念');
   hset('buffUnion','c','buff union' + (S.know >= 78 ? ' on' : ''));
   hset('buffSplit','c','buff split' + (S.know <= 32 ? ' on' : ''));
   hset('buffClear','c','buff clear' + (S.bossHP <= 0 ? ' on' : ''));
