@@ -919,7 +919,7 @@ var DIFFS = {
 var S = {
   diff:'normal',   // 启动后由 loadDiff() 覆盖
   energy:60, focus:45, faith:35, know:44, bossHP:100, bossMax:100, knowPushes:0,
-  combo:0, maxCombo:0, noise:0, crashNext:false, crashed:0,
+  combo:0, maxCombo:0, noise:0, crashNext:false, crashed:0, knowInputs:0,
   identity:null, goal:null, anti:null, boss:null, wake:null,
   quests:[], done:{}, round:0, sound:true, phase:'idle',
   best:null, worst:null,
@@ -1133,7 +1133,7 @@ var STEPS = [
     pick:function(i){ S.wake = i; } },
   { title:'今天，你是谁？',
     hint:'不是职业，是你今天愿意按哪种方式行事。每个身份都带一个被动。',
-    opts: IDENTITIES.map(function(x){ return {lb:x.name, ds:x.desc + ' ' + x.passiveText + '。'}; }),
+    opts: IDENTITIES.map(function(x){ return {lb:x.name, ds:x.desc + x.passiveText + '。'}; }),
     pick:function(i){ S.identity = IDENTITIES[i]; } },
   { title:'你最怕变成什么样子？',
     hint:'愿望太模糊，推不动人；恐惧很具体，能点火。',
@@ -1428,7 +1428,7 @@ function startDay(){
   var d = DIFFS[S.diff] || DIFFS.normal;
   S.energy=num(d.energy,60); S.focus=num(d.focus,50); S.faith=num(d.faith,35); S.know=num(d.know,44); S.knowPushes=0;
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
-  S.combo=0; S.maxCombo=0; S.noise=0; S.crashNext=false; S.crashed=0;
+  S.combo=0; S.maxCombo=0; S.noise=0; S.crashNext=false; S.crashed=0; S.knowInputs=0;
   S.done={}; S.round=0; S.best=null; S.worst=null; S.usedCrisis=[];
 
   if(S.identity){
@@ -1507,7 +1507,7 @@ function applyE(e, tags, kind, isWake){
   } else if(kind === 'rest' || kind === 'social'){
     dk = 3;
   } else if(kind === 'know'){
-    S.knowPushes = 0; dk = -6;
+    S.knowPushes = 0; S.knowInputs++; dk = -6;   // 真的「在看攻略」，留一个计数给结算判断
   }
   if(isWake) dk = 0;                    // 醒来那一分钟不走知行的账
   else dk -= 2;                         // 潜意识每回合往回滚一点
@@ -1828,9 +1828,13 @@ function computeResult(){
     if(progress < 8){                      // 那件事几乎没动过：不是「输入太多」，是压根没开始
       grade = 'C'; title = '今天没有落地';
       verdict = '「<b>' + esc(S.boss.name) + '</b>」几乎一点没动。今天不是被谁打断，是一直没真正开始——休息、回消息、等状态，都比它容易。明天不用做多，从「<b>' + esc(S.boss.first) + '</b>」开始，只做三分钟。';
-    }else{
+    }else if(num(S.knowInputs,0) > 0){
       grade = 'C'; title = '知道很多，做出来很少';
       verdict = '你今天输入了不少：攻略、方法、别人的经验。但「<b>' + esc(S.boss.name) + '</b>」几乎没动——王阳明说得更狠：<b>知而不行，只是未知</b>。明天不要再看新东西，先把昨天知道的那一件做三分钟。';
+    }else{
+      // 知行也低，但整天没看过任何「攻略/方法」——那不是「输入太多」，是压根没上手
+      grade = 'C'; title = '今天没有落地';
+      verdict = '「<b>' + esc(S.boss.name) + '</b>」几乎没动，而知行也一路往下掉。今天并不是学得太多来不及做，是连手都没伸出去——刷手机、躺着、等状态，每一样都比它轻松。明天不用计划，先把「<b>' + esc(S.boss.first) + '</b>」做三分钟。';
     }
   } else if(score >= 86){
     grade = 'S'; title = (S.identity && S.identity.title) || '今天的你';
@@ -2064,6 +2068,7 @@ else setTimeout(renderHist, 80);
     S.combo = Math.max(0, num(n.combo, 0)); S.maxCombo = Math.max(0, num(n.maxCombo, 0));
     S.noise = Math.max(0, Math.min(3, num(n.noise, 0)));
     S.crashNext = !!n.crashNext; S.crashed = Math.max(0, num(n.crashed, 0));
+    S.knowInputs = Math.max(0, num(n.knowInputs, 0));
     S.identity = n.identity; S.goal = n.goal; S.anti = n.anti; S.boss = n.boss;
     if(S.identity){                       // 老档案可能只存了 name，补齐被动和称号
       if(!S.identity.bonus || typeof S.identity.bonus !== 'object') S.identity.bonus = {};
