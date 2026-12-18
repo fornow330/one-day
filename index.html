@@ -1439,6 +1439,20 @@ function startDay(){
   }
   if(S.wake !== null && WAKE_OPTS[S.wake]) applyE(WAKE_OPTS[S.wake].e, [], WAKE_OPTS[S.wake].k || 'rest', true);
 
+  // 杠杆清单必须恰好三张、且都在 QUESTS 里：否则选项一个 tag 都勾不上，
+  // 可清单区和结算仍按 length 显示「0 / 3」，条数还对不上——全是误导
+  var qok = [];
+  for(var qi=0; qi<S.quests.length; qi++){
+    var qid = S.quests[qi];
+    if(qok.indexOf(qid) >= 0 || !qById(qid)) continue;
+    qok.push(qid);
+  }
+  var qBack = ['hard','first','act'];
+  for(var qb=0; qb<qBack.length && qok.length<3; qb++){
+    if(qok.indexOf(qBack[qb]) < 0) qok.push(qBack[qb]);
+  }
+  S.quests = qok.slice(0,3);
+
   ROUNDS = buildRounds();
   $('hudBoss').textContent = 'BOSS · ' + ((S.boss && S.boss.name) || '未设定');
   show('screen-day');
@@ -1554,7 +1568,9 @@ function applyE(e, tags, kind, isWake){
     S.crashed++;
     S.faith = clamp(S.faith - 10);
   } else if(crashedNow){
-    S.crashNext = false;
+    // 余波这一回合精力还是 0：说明人还没缓过来，余波顺延一回合，
+    // 而不是凭空消失（不重复扣信念，也不重复计入宕机次数）
+    S.crashNext = (S.energy <= 0);
   }
 
   return {before:before, tagged:tagged, dmg:dmg, crashedNow:crashedNow, dk:dk};
