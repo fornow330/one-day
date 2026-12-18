@@ -658,7 +658,7 @@
 
     <div class="rule"></div>
 
-    <p class="brief">这不是打卡工具，是一场 <b>十分钟的游戏</b>。定下身份、恐惧、目标、BOSS 和三个杠杆，然后一回合过完这一天。</p>
+    <p class="brief">这不是打卡工具，是一场 <b>十分钟的游戏</b>。先定醒来的第一件事、你是谁、你怕什么、你要打赢什么，再挑三个杠杆，然后一回合过完这一天。</p>
     <p class="brief">精力会耗光，专注每回合都在漏，走神会累积杂念，还会随时被突发事打断。<b>蛮干一定撑不到晚上。</b><br>还有一条「知行合一」：只学不做会掉，做了它会涨——它决定你今天打得动多少。</p>
 
     <div class="flow">
@@ -872,7 +872,7 @@ var CRISES = [
    text:'有人丢来一个「今天就要」的东西，语气很客气，但期限是今晚。',
    opts:[
      {lb:'接下来两小时全给它', kind:'drift', e:{energy:-22,faith:7},
-      res:'你做完了别人的急事。自己的进度条停在原地，天已经黑了，但对方记了你这份人情。'},
+      res:'你做完了别人的急事。自己的进度条停在原地，一整天都被这件事占着，但对方记了你这份人情。'},
      {lb:'先给一个能看的版本，二十分钟收工', kind:'social', e:{energy:-9,focus:-4,faith:4}, tags:['ship'],
       res:'你给的是一版「够用」的东西。对方说谢谢，你保住了下午。'},
      {lb:'说「明早第一件事」，然后继续手上的', kind:'push', e:{energy:-3,faith:-5,boss:5}, tags:['no'],
@@ -1746,7 +1746,7 @@ function choose(opt){
   dl.style.pointerEvents = 'none';
 
   if(_keyMode){ try{ $('contBtn').focus({preventScroll:true}); }catch(e){} }
-  if(S.crashNext) toast('宕机：下一回合所有效果减半');
+  if(S.crashNext) toast(S.round >= ROUNDS.length - 1 ? '宕机：最后一点力气也用完了' : '宕机：下一回合所有效果减半');
   else if(r.tagged.length) toast('杠杆完成 · ' + r.tagged[0].slice(0,9) + (r.tagged.length>1 ? ' 等' : ''));
 
   renderHUD(); renderQuests();
