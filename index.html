@@ -2089,6 +2089,16 @@ else setTimeout(renderHist, 80);
     S.crashNext = !!n.crashNext; S.crashed = Math.max(0, num(n.crashed, 0));
     S.knowInputs = Math.max(0, num(n.knowInputs, 0));
     S.identity = n.identity; S.goal = n.goal; S.anti = n.anti; S.boss = n.boss;
+    // 身份是有机制的单例对象（带 bonus / passive）：反序列化出来的是副本，
+    // 一旦缺字段，被动会静默失效而界面照样写着「精力消耗更少」——按 id（其次 name）找回正本
+    if(S.identity){
+      var iHit = null;
+      for(var ii=0; ii<IDENTITIES.length; ii++){
+        if(S.identity.id && IDENTITIES[ii].id === S.identity.id){ iHit = IDENTITIES[ii]; break; }
+        if(!iHit && IDENTITIES[ii].name === S.identity.name) iHit = IDENTITIES[ii];
+      }
+      if(iHit) S.identity = iHit;
+    }
     if(S.identity){                       // 老档案可能只存了 name，补齐被动和称号
       if(!S.identity.bonus || typeof S.identity.bonus !== 'object') S.identity.bonus = {};
       if(typeof S.identity.title !== 'string' || !S.identity.title) S.identity.title = '今天的你';
