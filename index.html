@@ -1279,7 +1279,7 @@ function buildRounds(){
     { time:'08:10', tag:'路上',
       text:'路上四十分钟，没有人能找到你。这是今天唯一一段免费的时间。',
       opts:[
-        {lb:'把今天的第一步想清楚，在备忘录里写三行', kind:'push', e:{focus:6,faith:4,energy:-2}, tags:['write'],
+        {lb:'把今天的第一步想清楚，在备忘录里写三行', kind:'push', e:{focus:6,faith:4,energy:-2}, tags:[],
          res:'到站的时候，你已经知道第一句该写什么了。'},
         {lb:'闭眼靠一会儿，什么都不想', kind:'rest', e:{energy:10,focus:6}, tags:[],
          res:'四十分钟的空白。下车时你比上车时清醒。'},
@@ -1331,7 +1331,7 @@ function buildRounds(){
       opts:[
         {lb:'关掉页面，先照第一步做三分钟', kind:'push', e:{energy:-10,boss:12,focus:2}, tags:['doit','act'],
          res:'三分钟变成四十分钟。原来你不是不会，是一直没开始。'},
-        {lb:'先把整套看完，做一套漂亮笔记，明天开始', kind:'know', e:{energy:-6,focus:6,faith:2}, tags:['read'],
+        {lb:'先把整套看完，做一套漂亮笔记，明天开始', kind:'know', e:{energy:-6,focus:6,faith:2}, tags:[],
          res:'笔记做得很好看。进度条没动，但你觉得自己已经准备好了。'},
         {lb:'收藏起来，「等下就做」', kind:'drift', e:{energy:-2,faith:-6,focus:-6}, tags:[],
          res:'它进了收藏夹，和另外八十七个「等下就做」放在一起。'}
@@ -1349,7 +1349,7 @@ function buildRounds(){
     { time:'15:00', tag:'手指开始找乐子',
       text:'手上这段卡住了。你的手指开始自己找乐子——那里有一整个互联网。',
       opts:[
-        {lb:'定一个 25 分钟计时器，只解决一个小问题', kind:'push', e:{energy:-10,boss:9}, tags:['deep','doit'],
+        {lb:'定一个 25 分钟计时器，只解决一个小问题', kind:'push', e:{energy:-10,boss:9}, tags:['deep'],
          res:'二十五分钟只解决了一个问题，但你把「卡住」变成了「在动」。'},
         {lb:'打开短视频，「就看五分钟」', kind:'drift', e:{energy:-4,focus:-14,faith:-8}, tags:[],
          res:'四十分钟后你抬起头，已经不记得刚才想干什么。'},
