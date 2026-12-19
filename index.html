@@ -1769,7 +1769,9 @@ function choose(opt){
     + '<button class="btn" id="contBtn">' + (S.round >= ROUNDS.length-1 ? '结束这一天' : '继续') + '</button>';
 
   var value = dHP + (dA > 0 ? dA * 0.6 : 0) + (dE > 0 ? dE * 0.3 : 0) - (opt.kind === 'drift' ? 6 : 0);
-  if(!S.best || value > S.best.v) S.best = {v:value, t:opt.lb};
+  // 光靠「精力回得多」不该被评成今天最佳的一步：要么真打掉了血，要么守住了信念
+  var worth = dHP > 0 || dA >= 6;
+  if(worth && (!S.best || value > S.best.v)) S.best = {v:value, t:opt.lb};
   if(opt.kind === 'drift' && (!S.worst || value < S.worst.v)) S.worst = {v:value, t:opt.lb};
 
   var dl = $('dayOpts');
@@ -1778,7 +1780,7 @@ function choose(opt){
 
   if(_keyMode){ try{ $('contBtn').focus({preventScroll:true}); }catch(e){} }
   if(S.crashNext) toast(S.round >= ROUNDS.length - 1 ? '宕机：最后一点力气也用完了' : '宕机：下一回合所有效果减半');
-  else if(r.tagged.length) toast('杠杆完成 · ' + r.tagged[0].slice(0,9) + (r.tagged.length>1 ? ' 等' : ''));
+  else if(r.tagged.length) toast('杠杆完成 · ' + r.tagged[0] + (r.tagged.length>1 ? ' 等' : ''));
 
   renderHUD(); renderQuests();
 
