@@ -1869,7 +1869,12 @@ function computeResult(){
     }
   } else if(score >= 86){
     grade = 'S'; title = (S.identity && S.identity.title) || '今天的你';
-    verdict = '这一天几乎没有被切碎，到了晚上' + (S.energy >= 40 ? '还剩着力气' : '力气用得干干净净') + '——只差最后一格。这种日子重复三十次，一年就换了。';
+    // 分数够了不代表血条只剩最后一点：信念/杠杆/连击都满时，BOSS 还剩两成也可能拿 S。
+    // 「只差最后一格」得按真实剩余量说，否则是在替玩家吹
+    var leftPct = S.bossHP / (maxHP || 1);
+    verdict = '这一天几乎没有被切碎，到了晚上' + (S.energy >= 40 ? '还剩着力气' : '力气用得干干净净')
+      + (leftPct <= 0.10 ? '——只差最后一格。' : '——「' + esc(S.boss.name) + '」还剩 <b>' + S.bossHP + '</b> 血没打完。')
+      + '这种日子重复三十次，一年就换了。';
   } else if(score >= 70){
     grade = 'A'; title = (S.identity && S.identity.title) || '今天的你';
     verdict = '这一天是站着的。你推进了「<b>' + esc(S.boss.name) + '</b>」，也守住了几个不该让的边界。差的那点，多半是精力分配。';
