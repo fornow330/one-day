@@ -658,7 +658,7 @@
 
     <div class="rule"></div>
 
-    <p class="brief">这不是打卡工具，是一场 <b>十分钟的游戏</b>。先定醒来的第一件事、你是谁、你怕什么、你要打赢什么，再挑三个杠杆，然后一回合过完这一天。</p>
+    <p class="brief">这不是打卡工具，是一场 <b>十分钟的游戏</b>。先定醒来的第一件事、你是谁、你怕什么、一年后怎么算赢、你要打赢什么，再挑三个杠杆，然后一回合过完这一天。</p>
     <p class="brief">精力会耗光，专注每回合都在漏，走神会累积杂念，还会随时被突发事打断。<b>蛮干一定撑不到晚上。</b><br>还有一条「知行合一」：只学不做会掉，做了它会涨——它决定你今天打得动多少。</p>
 
     <div class="flow">
@@ -1145,7 +1145,7 @@ var STEPS = [
     pick:function(i){ S.goal = GOALS[i]; } },
   { title:'这个月的 BOSS 是什么？',
     hint:'不是「变好」，是一件能打掉血的具体事。',
-    opts: BOSSES.map(function(x){ return {lb:x.name, ds:'今天的目标：打掉它一格血'}; }),
+    opts: BOSSES.map(function(x){ return {lb:x.name, ds:'今天要做的，就是把它一点点打掉'}; }),
     pick:function(i){ S.boss = BOSSES[i]; } },
   { title:'今天的三个杠杆，选三个',
     hint:'选多了等于没选。三个，是今天真正会做的量。',
