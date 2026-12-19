@@ -1029,6 +1029,22 @@ function toast(msg, dur, wrap){
 }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function qById(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return QUESTS[i]; return null; }
+/* 杠杆清单必须恰好三张、且都在 QUESTS 里：否则选项一个 tag 都勾不上，
+   可清单区和结算仍按 length 显示「0 / N」，条数还对不上——全是误导。
+   开局与续局走同一套规则，坏快照不会带进 5 张或 1 张的清单。 */
+function normalizeQuests(){
+  var qok = [], arr = Array.isArray(S.quests) ? S.quests : [];
+  for(var i=0;i<arr.length;i++){
+    var qid = arr[i];
+    if(typeof qid !== 'string' || qok.indexOf(qid) >= 0 || !qById(qid)) continue;
+    qok.push(qid);
+  }
+  var qBack = ['hard','first','act'];
+  for(var b=0;b<qBack.length && qok.length<3;b++){
+    if(qok.indexOf(qBack[b]) < 0) qok.push(qBack[b]);
+  }
+  S.quests = qok.slice(0,3);
+}
 
 /* ================= 历史记录 ================= */
 var HKEY = 'one_day_history_v2';
@@ -1445,19 +1461,7 @@ function startDay(){
   }
   if(S.wake !== null && WAKE_OPTS[S.wake]) applyE(WAKE_OPTS[S.wake].e, [], WAKE_OPTS[S.wake].k || 'rest', true);
 
-  // 杠杆清单必须恰好三张、且都在 QUESTS 里：否则选项一个 tag 都勾不上，
-  // 可清单区和结算仍按 length 显示「0 / 3」，条数还对不上——全是误导
-  var qok = [];
-  for(var qi=0; qi<S.quests.length; qi++){
-    var qid = S.quests[qi];
-    if(qok.indexOf(qid) >= 0 || !qById(qid)) continue;
-    qok.push(qid);
-  }
-  var qBack = ['hard','first','act'];
-  for(var qb=0; qb<qBack.length && qok.length<3; qb++){
-    if(qok.indexOf(qBack[qb]) < 0) qok.push(qBack[qb]);
-  }
-  S.quests = qok.slice(0,3);
+  normalizeQuests();
 
   ROUNDS = buildRounds();
   $('hudBoss').textContent = 'BOSS · ' + ((S.boss && S.boss.name) || '未设定');
@@ -2103,7 +2107,9 @@ else setTimeout(renderHist, 80);
     S.knowPushes = num(n.knowPushes, 0);
     S.bossMax = num(n.bossMax, DIFFS[S.diff].bossMax);
     S.bossHP  = Math.max(0, Math.min(S.bossMax, num(n.bossHP, S.bossMax)));
-    S.combo = Math.max(0, num(n.combo, 0)); S.maxCombo = Math.max(0, num(n.maxCombo, 0));
+    // 一局最多 15 回合，连击不可能超过它；不设上限会让坏快照把 HUD 写成「连击 ×99」
+    S.combo = Math.min(15, Math.max(0, num(n.combo, 0)));
+    S.maxCombo = Math.min(15, Math.max(0, num(n.maxCombo, 0)));
     S.noise = Math.max(0, Math.min(3, num(n.noise, 0)));
     S.crashNext = !!n.crashNext; S.crashed = Math.max(0, num(n.crashed, 0));
     S.knowInputs = Math.max(0, num(n.knowInputs, 0));
@@ -2125,7 +2131,8 @@ else setTimeout(renderHist, 80);
       if(typeof S.identity.passiveText !== 'string') S.identity.passiveText = '';
     }
     S.wake = (typeof n.wake === 'number') ? n.wake : null;
-    S.quests = n.quests.filter(function(id, ix, arr){ return typeof id === 'string' && qById(id) && arr.indexOf(id) === ix; });   // 顺手去重，重复 id 会出现两张一样的杠杆卡
+    S.quests = n.quests.slice();   // 先照抄，下面统一归一化（去重/剔无效/补足三张/截断）
+    normalizeQuests();
     S.done = (n.done && typeof n.done === 'object') ? n.done : {};
     S.round = Math.max(0, Math.min(14, num(n.round, 0)));
     // 结构不全的 best/worst 会让结算页显示出 undefined
