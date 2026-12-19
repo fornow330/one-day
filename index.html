@@ -923,7 +923,7 @@ var S = {
   identity:null, goal:null, anti:null, boss:null, wake:null,
   quests:[], done:{}, round:0, sound:true, phase:'idle',
   best:null, worst:null,
-  settled:null, resultSaved:false, lastDayNo:0, lockUntil:0, usedCrisis:[]
+  settled:null, resultSaved:false, lastDayNo:0, lockUntil:0, usedCrisis:[], crisisMap:{}
 };
 
 /* ================= 音效 ================= */
@@ -1451,7 +1451,7 @@ function startDay(){
   S.energy=num(d.energy,60); S.focus=num(d.focus,50); S.faith=num(d.faith,35); S.know=num(d.know,44); S.knowPushes=0;
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
   S.combo=0; S.maxCombo=0; S.noise=0; S.crashNext=false; S.crashed=0; S.knowInputs=0;
-  S.done={}; S.round=0; S.best=null; S.worst=null; S.usedCrisis=[];
+  S.done={}; S.round=0; S.best=null; S.worst=null; S.usedCrisis=[]; S.crisisMap={};
 
   if(S.identity){
     var bb = (S.identity && S.identity.bonus) || {};
@@ -1696,21 +1696,33 @@ function renderRound(){
 
   var view = {time:r.time, tag:r.tag, text:r.text, opts:r.opts, crisis:false, _ri:S.round};
   var decided = !!(VIEW && VIEW._ri === S.round);
-  if(r.crisis && (decided ? VIEW.crisis : Math.random() < 0.55)){
+  if(r.crisis){
     if(decided && VIEW.crisis){          // 同一回合重渲染 / 断点续局：复用那次突发，别换一张、也别摇没了
       view.tag = VIEW.tag; view.text = VIEW.text; view.opts = VIEW.opts; view.crisis = true;
     }else if(!decided){
+      // 每个危机回合的骰子只摇一次，结果按回合号记进 crisisMap（-1 = 不触发，>=0 = 第几张卡）。
+      // 不记的话，刷新或续局会重摇：既可能把这一回合的危机换掉，又从危机池里多占一个坑，
+      // 三个危机回合还没走完池子就见底，同一天里同一张卡会出现两次
+      if(!S.crisisMap || typeof S.crisisMap !== 'object') S.crisisMap = {};
       if(!S.usedCrisis) S.usedCrisis = [];
-      var pool = [];
-      for(var ci=0;ci<CRISES.length;ci++) if(S.usedCrisis.indexOf(ci) < 0) pool.push(ci);
-      if(!pool.length){ S.usedCrisis = []; for(var cj=0;cj<CRISES.length;cj++) pool.push(cj); }
-      var pi = pool[Math.floor(Math.random() * pool.length)];
-      S.usedCrisis.push(pi);
-      var c = CRISES[pi];
-      view.tag = '突发 · ' + c.tag;
-      view.text = c.text;
-      view.opts = c.opts;
-      view.crisis = true;
+      var ck = S.crisisMap[S.round];
+      if(typeof ck !== 'number'){
+        if(Math.random() < 0.55){
+          var pool = [];
+          for(var ci=0;ci<CRISES.length;ci++) if(S.usedCrisis.indexOf(ci) < 0) pool.push(ci);
+          if(!pool.length){ S.usedCrisis = []; for(var cj=0;cj<CRISES.length;cj++) pool.push(cj); }
+          ck = pool[Math.floor(Math.random() * pool.length)];
+          S.usedCrisis.push(ck);
+        }else ck = -1;
+        S.crisisMap[S.round] = ck;
+      }
+      if(ck >= 0 && CRISES[ck]){
+        var c = CRISES[ck];
+        view.tag = '突发 · ' + c.tag;
+        view.text = c.text;
+        view.opts = c.opts;
+        view.crisis = true;
+      }
     }
   }
   VIEW = view;
@@ -2134,11 +2146,14 @@ else setTimeout(renderHist, 80);
     S.quests = n.quests.slice();   // 先照抄，下面统一归一化（去重/剔无效/补足三张/截断）
     normalizeQuests();
     S.done = (n.done && typeof n.done === 'object') ? n.done : {};
+    // 归一化可能把清单换成别的卡：done 里遗留的旧键会让新补进来的卡一开局就显示成「已完成」
+    for(var dk in S.done){ if(S.done.hasOwnProperty(dk) && S.quests.indexOf(dk) < 0) delete S.done[dk]; }
     S.round = Math.max(0, Math.min(14, num(n.round, 0)));
     // 结构不全的 best/worst 会让结算页显示出 undefined
     S.best = (n.best && typeof n.best.t === 'string' && typeof n.best.v === 'number' && isFinite(n.best.v)) ? {v:n.best.v, t:n.best.t} : null;
     S.worst = (n.worst && typeof n.worst.t === 'string' && typeof n.worst.v === 'number' && isFinite(n.worst.v)) ? {v:n.worst.v, t:n.worst.t} : null;
     S.usedCrisis = Array.isArray(n.usedCrisis) ? n.usedCrisis : [];
+    S.crisisMap = (n.crisisMap && typeof n.crisisMap === 'object') ? n.crisisMap : {};
     S.settled = null; S.resultSaved = false; S.phase = 'pick'; S.lockUntil = 0;
     // renderRound 会在 round>0 时扣一次 decay，所以只有那时才需要先补回来；
     // 第 1 回合本来就不扣，补了会让反复刷新白涨专注
