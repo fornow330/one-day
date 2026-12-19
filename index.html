@@ -1787,7 +1787,7 @@ function choose(opt){
   var value = dHP + (dA > 0 ? dA * 0.6 : 0) + (dE > 0 ? dE * 0.3 : 0) - (opt.kind === 'drift' ? 6 : 0);
   // 光靠「精力回得多」不该被评成今天最佳的一步：要么真打掉了血，要么守住了信念
   var worth = dHP > 0 || dA >= 6;
-  if(worth && (!S.best || value > S.best.v)) S.best = {v:value, t:opt.lb};
+  if(worth && value > 0 && (!S.best || value > S.best.v)) S.best = {v:value, t:opt.lb};
   if(opt.kind === 'drift' && (!S.worst || value < S.worst.v)) S.worst = {v:value, t:opt.lb};
 
   var dl = $('dayOpts');
@@ -1939,7 +1939,9 @@ function renderResult(){
     ? '今天三张杠杆<b>全中</b>。明天可以再加一张，也可以把同样三张做得更狠一点。'
     : (R.doneN >= 2
       ? '今天勾掉 ' + R.doneN + ' 张。明天把剩下的那张挪到<b>最前面</b>，别留到晚上。'
-      : '今天的杠杆只勾了 ' + R.doneN + ' 张。明天从<b>一张</b>开始——一张做满，胜过三张摆着。');
+      : (R.doneN === 0
+        ? '今天三张杠杆一张都没勾上。明天只留<b>一张</b>——一张做满，胜过三张摆着。'
+        : '今天的杠杆只勾了 ' + R.doneN + ' 张。明天把没勾的那张挪到<b>最前面</b>。'));
 
   $('resQuote').textContent = S.faith >= 60
     ? '「你不是在追求一个模糊的目标，你是在逃离一个具体的噩梦。」——今天你两边都用上了。'
