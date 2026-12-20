@@ -26,8 +26,8 @@
     --dim:#9a9186;
     --amber:#e8b04b;
     --red:#d9603b;
-    --serif:"Songti SC","Noto Serif SC",Georgia,"Times New Roman",serif;
-    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC","Helvetica Neue",sans-serif;
+    "Songti SC","Noto Serif SC",Georgia,"Times New Roman",serif;
+    -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC","Helvetica Neue",sans-serif;
     --mono:ui-monospace,SFMono-Regular,Menlo,"SF Mono",monospace;
     --gap-s:clamp(5px,1.1vh,10px);
     --gap-m:clamp(8px,1.8vh,16px);
@@ -2208,10 +2208,11 @@ else setTimeout(renderHist, 80);
     S.faith  = clamp(typeof n.faith  === 'number' ? n.faith  : 35);
     S.know   = clamp(typeof n.know   === 'number' ? n.know   : 44);
     S.knowPushes = num(n.knowPushes, 0);
-    S.bossMax = num(n.bossMax, DIFFS[S.diff].bossMax);
+    // 血量必须是整数：小数会让 HUD 写出「120 / 150.5」这种读不懂的数
+    S.bossMax = Math.round(num(n.bossMax, DIFFS[S.diff].bossMax));
     // 血量上限只可能来自两个难度（155 / 186）：快照里的离谱值会让这一天注定打不完
     if(!(S.bossMax >= 100 && S.bossMax <= 400)) S.bossMax = DIFFS[S.diff].bossMax;
-    S.bossHP  = Math.max(0, Math.min(S.bossMax, num(n.bossHP, S.bossMax)));
+    S.bossHP  = Math.round(Math.max(0, Math.min(S.bossMax, num(n.bossHP, S.bossMax))));
     // 一局最多 15 回合，连击不可能超过它；不设上限会让坏快照把 HUD 写成「连击 ×99」
     S.combo = Math.min(15, Math.max(0, num(n.combo, 0)));
     S.maxCombo = Math.min(15, Math.max(0, num(n.maxCombo, 0)));
@@ -2235,7 +2236,8 @@ else setTimeout(renderHist, 80);
       if(typeof S.identity.passive !== 'string') S.identity.passive = '';
       if(typeof S.identity.passiveText !== 'string') S.identity.passiveText = '';
     }
-    S.wake = (typeof n.wake === 'number' && n.wake >= 0 && n.wake < WAKE_OPTS.length) ? n.wake : null;   // 越界的 wake 会让开局静默不吃「醒来那一分钟」的账
+    // 越界或带小数的 wake 都会静默出错：WAKE_OPTS[3.7] 是 undefined，开局不吃账、选项也不显示为已选
+    S.wake = (typeof n.wake === 'number' && n.wake >= 0 && n.wake < WAKE_OPTS.length && Math.floor(n.wake) === n.wake) ? n.wake : null;
     S.quests = n.quests.slice();   // 先照抄，下面统一归一化（去重/剔无效/补足三张/截断）
     normalizeQuests();
     S.done = (n.done && typeof n.done === 'object') ? n.done : {};
