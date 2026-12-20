@@ -1350,7 +1350,7 @@ function buildRounds(){
         {lb:'把半成品整理成一版，立刻发过去', kind:'push', e:{energy:-12,boss:9,faith:8}, tags:['ship','msg'],
          res:'它不完美，但它存在了。存在的东西才有可能被转发。'},
         {lb:'说「还在打磨，过两周给你」', kind:'drift', e:{faith:-6,boss:2}, tags:[],
-         res:'对方说「好呀」，然后你们都没再提这件事。'},
+         res:'对方说「好呀」，然后你们都没再提这件事。血条只蹭掉这么一点，剩下的全留在原地。'},
         {lb:'回「给我十分钟」，先把最丑的那部分说清楚', kind:'push', e:{energy:-6,boss:6,faith:6}, tags:['ask'],
          res:'你承认了哪里还没做好。对方反而更想帮你。'}
       ]},
@@ -1569,9 +1569,12 @@ function applyE(e, tags, kind, isWake){
     // 心流加成也必须用行动「前」的专注：HUD 的心流灯是按下按钮前就亮的（看的是当前专注），
     // 用行动后的专注会出现「灯亮着、却一点加成都没吃到」——push 自带 −4 专注，正好把 85 擦掉
     var ff = 0.20 + Math.pow(Math.max(0,before.f)/100, 1.5) * 1.55;
-    if(S.know >= 78) ff *= 1.18;
-    else if(S.know <= 32) ff *= 0.78;
-    if(pid === 'knowdo' && S.know >= 70) ff *= 1.10;
+    // 知行的三档加成也用行动「前」的知行：HUD 的「知行合一 / 知行分裂」灯看的是当前值，
+    // 用行动后的值会出现「灯没亮却吃到 ×1.18」（推一把把知行从 74 顶到 80 的那一击）
+    var kb = (typeof before.k === 'number') ? before.k : S.know;
+    if(kb >= 78) ff *= 1.18;
+    else if(kb <= 32) ff *= 0.78;
+    if(pid === 'knowdo' && kb >= 70) ff *= 1.10;
     if(before.f >= 85) ff += (pid === 'flow' ? 0.3 : 0.18);
     ff *= (1 - Math.min(0.30, S.noise * 0.10));
     if(S.energy <= 15) ff *= 0.6;
@@ -1595,7 +1598,8 @@ function applyE(e, tags, kind, isWake){
   }
   S.bossHP = Math.max(0, S.bossHP - dmg);
   // 知行分裂：越打越怀疑
-  if(S.know <= 32 && kind === 'push') S.faith = clamp(S.faith - 2);
+  // 同样按行动前的知行判定：分裂灯的亮灭与这次扣信念要对得上
+  if(kb <= 32 && kind === 'push') S.faith = clamp(S.faith - 2);
 
   // 精力归零 → 宕机
   if(S.energy <= 0 && !crashedNow){
