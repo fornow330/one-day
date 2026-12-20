@@ -2069,6 +2069,9 @@ $('opts').addEventListener('click', function(ev){
 /* 「继续 / 结束这一天」：全局只绑一次，避免每回合新增监听 */
 $('resZone').addEventListener('click', function(ev){
   if(!ev.target.closest('#contBtn')) return;
+  // 双击选项时，第二下会落在刚生成的「继续」上：等于替玩家把这一回合的结果翻过去了，
+  // 他连刚打掉多少血都没看见就进了下一回合。detail>1 就是同一点上的第二下，直接丢掉
+  if(ev.detail > 1) return;
   if(S.phase !== 'settle') return;         // 连点保护：不许跳回合
   S.phase = 'move';
   S.round++;
