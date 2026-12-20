@@ -872,10 +872,11 @@ var CRISES = [
   {tag:'临时加码',
    text:'有人丢来一个「今天就要」的东西，语气很客气，但期限是今晚。',
    opts:[
-     {lb:'接下来两小时全给它', kind:'drift', e:{energy:-22,faith:7},
-      res:'你做完了别人的急事。自己的进度条停在原地，一整天都被这件事占着，但对方记了你这份人情。'},
+     // 不许写「两小时」：这张危机卡会落在 11:30 / 14:00 / 17:20，最短的窗口只有 50 分钟
+     {lb:'把手上的事全停下，先给它', kind:'drift', e:{energy:-22,faith:7},
+      res:'你做完了别人的急事。自己的进度条停在原地，但对方记了你这份人情。'},
      {lb:'先给一个能看的版本，二十分钟收工', kind:'social', e:{energy:-9,focus:-4,faith:4}, tags:['ship'],
-      res:'你给的是一版「够用」的东西。对方说谢谢，你保住了下午。'},
+      res:'你给的是一版「够用」的东西。对方说谢谢，你保住了自己的那一块时间。'},
      {lb:'说「明早第一件事」，然后继续手上的', kind:'push', e:{energy:-3,faith:-5,boss:5}, tags:['no'],
       res:'对方沉默了三秒。你把多出来的时间打进了自己那一格。'}
    ]},
@@ -999,6 +1000,8 @@ function $(id){
 }
 function clamp(v){ v = +v; if(v !== v) return 0; if(v === Infinity) return 100; if(v === -Infinity) return 0; return Math.max(0, Math.min(100, Math.round(v))); }
 function num(v, d){ return (typeof v === 'number' && isFinite(v)) ? v : d; }
+/* 变化量统一用「+8 / −8」：真减号，和「BOSS −12」的排版一致 */
+function sgn(v){ return v > 0 ? '+' + v : (v < 0 ? '−' + (-v) : String(v)); }
 var _screens = null;
 /* 每个屏对应一句标签页标题：切屏时同步，避免回到开场页还挂着上一局的「回合 15/15」 */
 var TITLES = {
@@ -1457,6 +1460,8 @@ function startDay(){
   S.anti = S.anti || ANTIS[0];
   S.goal = S.goal || GOALS[0];
   S.boss = S.boss || BOSSES[0];
+  // 同样的道理：wake 越界时开局会「看起来选了、其实没结算」，当作没选更诚实
+  if(S.wake !== null && !(S.wake >= 0 && S.wake < WAKE_OPTS.length)) S.wake = null;
   var d = DIFFS[S.diff] || DIFFS.normal;
   S.energy=num(d.energy,60); S.focus=num(d.focus,50); S.faith=num(d.faith,35); S.know=num(d.know,44); S.knowPushes=0;
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
@@ -1778,12 +1783,12 @@ function choose(opt){
 
   if(dHP > 0) d += '<span class="chip up">BOSS −' + dHP + '</span>';
   if(dHP === 0 && opt.e.boss && S.bossHP <= 0) d += '<span class="chip tag">BOSS 已清空</span>';
-  if(dE) d += '<span class="chip ' + (dE>0?'up':'dn') + '">精力 ' + (dE>0?'+':'') + dE + '</span>';
-  if(dF) d += '<span class="chip ' + (dF>0?'up':'dn') + '">专注 ' + (dF>0?'+':'') + dF + '</span>';
-  if(dA) d += '<span class="chip ' + (dA>0?'up':'dn') + '">信念 ' + (dA>0?'+':'') + dA + '</span>';
+  if(dE) d += '<span class="chip ' + (dE>0?'up':'dn') + '">精力 ' + sgn(dE) + '</span>';
+  if(dF) d += '<span class="chip ' + (dF>0?'up':'dn') + '">专注 ' + sgn(dF) + '</span>';
+  if(dA) d += '<span class="chip ' + (dA>0?'up':'dn') + '">信念 ' + sgn(dA) + '</span>';
   // 知行用的是「实际变化」而不是 dk 名义值：知行 100 时名义 +8 实际 0，显示 +8 是骗人
   var dK = S.know - (typeof r.before.k === 'number' ? r.before.k : S.know);
-  if(dK) d += '<span class="chip ' + (dK>0?'up':'dn') + '">知行 ' + (dK>0?'+':'') + dK + '</span>';
+  if(dK) d += '<span class="chip ' + (dK>0?'up':'dn') + '">知行 ' + sgn(dK) + '</span>';
   if(r.before.noise < S.noise) d += '<span class="chip dn">杂念 +' + (S.noise - r.before.noise) + '</span>';
   if(r.before.noise > S.noise) d += '<span class="chip up">杂念 −' + (r.before.noise - S.noise) + '</span>';
   if(r.tagged.length) d += '<span class="chip tag">杠杆 ×' + r.tagged.length + ' ' + esc(r.tagged[0]) + (r.tagged.length>1 ? ' 等' : '') + '</span>';
@@ -1952,7 +1957,7 @@ function renderResult(){
       ? '今天勾掉 ' + R.doneN + ' 张。明天把剩下的那张挪到<b>最前面</b>，别留到晚上。'
       : (R.doneN === 0
         ? '今天三张杠杆一张都没勾上。明天只留<b>一张</b>——一张做满，胜过三张摆着。'
-        : '今天的杠杆只勾了 ' + R.doneN + ' 张。明天把没勾的那张挪到<b>最前面</b>。'));
+        : '今天只勾掉 1 张，还剩两张没动。明天把那两张砍成<b>一张</b>——三张摊着，一张都做不满。'));
 
   $('resQuote').textContent = S.faith >= 60
     ? '「你不是在追求一个模糊的目标，你是在逃离一个具体的噩梦。」——今天你两边都用上了。'
@@ -2155,7 +2160,7 @@ else setTimeout(renderHist, 80);
       if(typeof S.identity.passive !== 'string') S.identity.passive = '';
       if(typeof S.identity.passiveText !== 'string') S.identity.passiveText = '';
     }
-    S.wake = (typeof n.wake === 'number') ? n.wake : null;
+    S.wake = (typeof n.wake === 'number' && n.wake >= 0 && n.wake < WAKE_OPTS.length) ? n.wake : null;   // 越界的 wake 会让开局静默不吃「醒来那一分钟」的账
     S.quests = n.quests.slice();   // 先照抄，下面统一归一化（去重/剔无效/补足三张/截断）
     normalizeQuests();
     S.done = (n.done && typeof n.done === 'object') ? n.done : {};
@@ -2192,6 +2197,10 @@ else setTimeout(renderHist, 80);
       var rz = $('resZone'), dd = $('dayOpts');
       if(rz){ rz.innerHTML = loaded.h; S.phase = 'settle'; }
       if(dd){ dd.classList.add('collapsed'); dd.style.pointerEvents = 'none'; }
+      // 上面那句 renderRound() 会顺手存一份「回合开头（pick）」的快照，把刚读到的
+      // settle 快照覆盖掉：不在这里补存一次，连刷两下就会退回重选，「后悔药」又回来了
+      S.lockUntil = 0;
+      saveResume();
     }
     toast(resumeSettle
       ? '回到刚才那一步 · 第 ' + (S.round + 1) + ' / ' + ROUNDS.length + ' 回合'
