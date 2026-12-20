@@ -1304,7 +1304,8 @@ function buildRounds(){
   var as = (a && a.short) || '变成自己不想成为的那种人';
   return [
     { time:'07:20', tag:'出门前',
-      text:'你在桌前坐下。屏幕上还是那句没写出来的「<b>'+esc(bf)+'</b>」。窗外刚开始有车声。',
+      // 这句不能写「屏幕上」：BOSS 可能是「连续第 12 天训练」，第一步是换上鞋出门，桌上没有屏幕
+      text:'还没开始，你已经在想「<b>'+esc(bf)+'</b>」这件事了。窗外刚开始有车声。',
       opts:[
         {lb:'把手机放到另一个房间，开始一段不被打断的深度专注', kind:'push', e:{energy:-20,boss:20}, tags:['hard','first','act'],
          res:'前二十分钟很难受，第四十分钟你忘了时间。这是今天最值钱的一段。'},
@@ -1565,12 +1566,13 @@ function applyE(e, tags, kind, isWake){
   var dmg = 0;
   if(e.boss){
     // 基础力度用行动「前」的专注（高投入选项不会先削弱自己）；
-    // 心流加成用行动「后」的专注，代表这一步让你进入了心流
+    // 心流加成也必须用行动「前」的专注：HUD 的心流灯是按下按钮前就亮的（看的是当前专注），
+    // 用行动后的专注会出现「灯亮着、却一点加成都没吃到」——push 自带 −4 专注，正好把 85 擦掉
     var ff = 0.20 + Math.pow(Math.max(0,before.f)/100, 1.5) * 1.55;
     if(S.know >= 78) ff *= 1.18;
     else if(S.know <= 32) ff *= 0.78;
     if(pid === 'knowdo' && S.know >= 70) ff *= 1.10;
-    if(S.focus >= 85) ff += (pid === 'flow' ? 0.3 : 0.18);
+    if(before.f >= 85) ff += (pid === 'flow' ? 0.3 : 0.18);
     ff *= (1 - Math.min(0.30, S.noise * 0.10));
     if(S.energy <= 15) ff *= 0.6;
     if(crashedNow) ff *= 0.5;
@@ -1891,12 +1893,21 @@ function computeResult(){
   else knowTxt = S.know + '% · 知行分裂：你懂的那套，一件也没落到手上';
 
   var grade, title, verdict;
-  if(S.bossHP === 0 && S.faith > 10){
+  // S+ 只给「打空了，而且没把自己打废」的一天：光靠每回合挑最狠的那张也能把 BOSS 磨死，
+  // 但收工时精力只剩二十上下、专注几乎归零——那不叫通关，那叫拿明天换今天
+  if(S.bossHP === 0 && S.faith > 10 && S.energy >= 28){
     grade = 'S+'; title = '今天通关了';
     verdict = '「<b>' + esc(S.boss.name) + '</b>」的血条清零了。不是因为你今天特别有意志力，是因为你排对了顺序'
       + (S.energy >= 35 ? '，也留够了力气' : '，虽然到晚上力气已经见了底')
       + '：先打最硬的，剩下的时间才给别人。'
       + (finalBlow ? '最后一格是你用一整天的知行一致顶进去的——不是想通了才做，是做到了才想通。' : '这一天值得被复制。');
+  } else if(S.bossHP === 0 && S.faith > 10){
+    // 打空了，但收工时自己也被掏空：分数可能还很高（进度满分），所以按分数给 S / A，
+    // 绝不给 S+——否则「一路挑最狠的那张」也能拿最好的评价，玩法就只剩一个答案
+    grade = (score >= 86) ? 'S' : 'A';
+    title = '打通了，但把自己耗空了';
+    verdict = '「<b>' + esc(S.boss.name) + '</b>」是被你打掉了，只是收工时精力只剩 <b>' + S.energy + '</b>、专注只剩 <b>' + S.focus + '</b>'
+      + '——这一天是拿明天换来的。同样的活，明天试着用一半力气干完。';
   } else if(S.bossHP === 0){
     grade = 'A'; title = '打通了，但快撑不住了';
     verdict = '「<b>' + esc(S.boss.name) + '</b>」是被你打掉了，可打到最后信念只剩 <b>' + S.faith + '</b>——今天赢了这一局，却把明天提前借走了。赢法不对，比输了更贵。';
