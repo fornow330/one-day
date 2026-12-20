@@ -2156,6 +2156,14 @@ document.addEventListener('keydown', function(ev){
     var ae2 = document.activeElement;
     // 这两个按钮交给浏览器原生处理，别抢它们的默认动作
     if(ae2 && (ae2.id === 'backBtn' || ae2.id === 'resetBtn')) return;
+    // 开场页：焦点不在按钮上时（刚载入、刚从结算回来），Enter 就是「开始这一天」。
+    // 焦点在按钮上就交给浏览器，免得一次回车按两遍
+    if($('screen-intro').classList.contains('on')){
+      if(ae2 && (ae2.tagName === 'BUTTON' || ae2.tagName === 'A')) return;
+      ev.preventDefault();
+      var sb0 = $('startBtn'); if(sb0) sb0.click();
+      return;
+    }
     if(S.phase === 'settle'){ ev.preventDefault(); var c = $('contBtn'); if(c) c.click(); return; }
     if($('screen-result').classList.contains('on')){ ev.preventDefault(); $('againBtn').click(); return; }
     var nx = $('nextStep');
