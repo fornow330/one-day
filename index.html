@@ -1529,7 +1529,10 @@ function applyE(e, tags, kind, isWake){
   // 透支：精力见底时信念收益减半
   // 按「实际涨了多少」扣，而不是按名义 dfa：信念已经 100 时名义收益全被 clamp 吃掉，
   // 若照 dfa 倒扣就等于给满信念的人凭空减分
-  if(S.energy <= 15 && dfa > 0){
+  // 判定用行动「前」的精力：HUD 的「透支」灯看的是当前值，用行动后的值会出现
+  // 「灯没亮、伤害和信念却被砍了四成」（精力 20 推一把掉到 4 的那一击）
+  var tired = (before.e <= 15);
+  if(tired && dfa > 0){
     var fgain = S.faith - faithB;
     if(fgain > 0) S.faith = clamp(S.faith - Math.round(fgain * 0.5));
   }
@@ -1577,7 +1580,7 @@ function applyE(e, tags, kind, isWake){
     if(pid === 'knowdo' && kb >= 70) ff *= 1.10;
     if(before.f >= 85) ff += (pid === 'flow' ? 0.3 : 0.18);
     ff *= (1 - Math.min(0.30, S.noise * 0.10));
-    if(S.energy <= 15) ff *= 0.6;
+    if(tired) ff *= 0.6;
     if(crashedNow) ff *= 0.5;
     dmg = Math.round(e.boss * ff * (diff.dmg || 3.2));
     // 连击追加伤害按「行动前」的专注判定：push 本身每回合 −4 专注，
@@ -1658,7 +1661,7 @@ function renderHUD(){
   hset('buffUnion','c','buff union' + (S.know >= 78 ? ' on' : ''));
   hset('buffSplit','c','buff split' + (S.know <= 32 ? ' on' : ''));
   hset('buffClear','c','buff clear' + (S.bossHP <= 0 ? ' on' : ''));
-  var anyBuff = S.focus >= 85 || S.combo >= 3 || S.energy <= 15 || S.crashNext || S.noise > 0
+  var anyBuff = S.focus >= 85 || (S.combo >= 3 && S.focus >= 60) || S.energy <= 15 || S.crashNext || S.noise > 0
              || S.know >= 78 || S.know <= 32 || S.bossHP <= 0;
   hset('hudBuffs','c','buffs' + (anyBuff ? '' : ' none'));
 }
