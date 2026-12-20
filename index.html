@@ -1170,7 +1170,15 @@ var STEPS = [
     pick:function(i){ S.wake = i; } },
   { title:'今天，你是谁？',
     hint:'不是职业，是你今天愿意按哪种方式行事。每个身份都带一个被动。',
-    opts: IDENTITIES.map(function(x){ return {lb:x.name, ds:x.desc + x.passiveText + '。'}; }),
+    // 身份除了被动，还带一份开局属性（+4~+10）：不写出来，玩家就是在看不见数值的情况下做选择。
+    // 放名字后面（「手艺人 · 专注+8」）而不是描述里，见 320 宽也挤不出一行
+    opts: IDENTITIES.map(function(x){
+      var bb = x.bonus || {}, ps = [];
+      if(bb.energy) ps.push('精力+' + bb.energy);
+      if(bb.focus)  ps.push('专注+' + bb.focus);
+      if(bb.faith)  ps.push('信念+' + bb.faith);
+      return {lb:x.name + (ps.length ? ' · ' + ps.join('/') : ''), ds:x.desc + x.passiveText + '。'};
+    }),
     pick:function(i){ S.identity = IDENTITIES[i]; } },
   { title:'你最怕变成什么样子？',
     hint:'愿望太模糊，推不动人；恐惧很具体，能点火。',
