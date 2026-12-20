@@ -1469,10 +1469,13 @@ function buildRounds(){
 var ROUNDS = [];
 var VIEW = null;
 var _noCrashOnce = false;   // 见 renderRound：续局恢复「已选完」状态时，跳过这一次停机结算
+var _noDecayOnce = false;   // 见 renderRound：续局重画同一回合时不再扣一次专注
 
 function startDay(){
   S.resultSaved = false;
   S.settled = null;
+  // 新的一天不能继承续局的「豁免」标记（renderRound 提前 return 时不会清）
+  _noCrashOnce = false; _noDecayOnce = false;
   // 身份/恐惧/目标/BOSS 缺一个都不该开出一局「undefined」：正常流程必经六步，
   // 这里只兜异常路径（旧快照、手工调用），保证任何一局都能完整打完
   S.identity = S.identity || IDENTITIES[0];
@@ -1721,9 +1724,13 @@ function renderRound(){
   if(!r.opts || !r.opts.length){ finish(); return; }
 
   // 回合开始：注意力自然流失
-  if(S.round > 0){
+  // _noDecayOnce：断点续局是把「已经漏过的这一回合」重画一遍，再漏一次等于刷新扣专注；
+  // 而「先加回来再扣」在专注接近 100 时会被 clamp 吃掉（100 → 96、98 → 96），
+  // 所以续局这一遍直接不扣
+  if(S.round > 0 && !_noDecayOnce){
     S.focus = clamp(S.focus - (DIFFS[S.diff] || DIFFS.normal).decay);
   }
+  _noDecayOnce = false;
 
   // 精力耗尽：被迫停机一次
   // _noCrashOnce：断点续局回到「已选完、正在看后果」时，这一回合的账已经记过了，
@@ -2226,9 +2233,8 @@ else setTimeout(renderHist, 80);
     S.usedCrisis = Array.isArray(n.usedCrisis) ? n.usedCrisis : [];
     S.crisisMap = (n.crisisMap && typeof n.crisisMap === 'object') ? n.crisisMap : {};
     S.settled = null; S.resultSaved = false; S.phase = 'pick'; S.lockUntil = 0;
-    // renderRound 会在 round>0 时扣一次 decay，所以只有那时才需要先补回来；
-    // 第 1 回合本来就不扣，补了会让反复刷新白涨专注
-    if(S.round > 0) S.focus = clamp(S.focus + (DIFFS[S.diff] || DIFFS.normal).decay);
+    // 下面这一次 renderRound 是重画「已经漏过的这一回合」：不许再扣一次专注
+    _noDecayOnce = true;
     ROUNDS = buildRounds();
     // 难度按钮跟着快照走，避免日后回开场页时显示与实际不符
     try{
