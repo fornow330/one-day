@@ -1099,7 +1099,15 @@ function saveResume(){
   var v = (VIEW && VIEW._ri === S.round)
     ? {crisis: !!VIEW.crisis, tag: VIEW.tag, text: VIEW.text, opts: VIEW.opts}
     : null;
-  try{ localStorage.setItem(RKEY, JSON.stringify({ver:1, s:S, v:v})); }catch(e){}
+  // 已经选完、正在看后果时也存一份结果区 HTML：不存的话刷新会退回本回合开头，
+  // 等于对这一次选择有了「后悔药」（选得不理想就刷新重选），而且还得再选一遍
+  var h = '';
+  if(S.phase === 'settle'){
+    var rz = $('resZone');
+    h = (rz && rz.innerHTML) ? rz.innerHTML : '';
+    if(h.length > 6000) h = '';
+  }
+  try{ localStorage.setItem(RKEY, JSON.stringify({ver:1, s:S, v:v, h:h})); }catch(e){}
 }
 function loadResume(){
   var raw = null;
@@ -1123,7 +1131,8 @@ function loadResume(){
   if(n.bossMax <= 0 || n.bossHP < 0 || n.bossHP > n.bossMax){ clearResume(); return null; }
   var v = st.v;
   if(v && !(Array.isArray(v.opts) && v.opts.length && typeof v.text === 'string' && typeof v.tag === 'string')) v = null;
-  return {s:n, v:v};
+  var h = (typeof st.h === 'string' && st.h.indexOf('contBtn') >= 0) ? st.h : '';
+  return {s:n, v:v, h:h};
 }
 
 function renderHist(){
@@ -1800,6 +1809,7 @@ function choose(opt){
   else if(r.tagged.length) toast('杠杆完成 · ' + r.tagged[0] + (r.tagged.length>1 ? ' 等' : ''));
 
   renderHUD(); renderQuests();
+  saveResume();   // 存下「已选完、正在看后果」这一步，刷新不必重选
 
 }
 
@@ -2175,7 +2185,17 @@ else setTimeout(renderHist, 80);
     $('hudBoss').textContent = 'BOSS · ' + ((S.boss && S.boss.name) || '未设定');
     show('screen-day');
     renderRound();
-    toast('接着上一局 · 第 ' + (S.round + 1) + ' / ' + ROUNDS.length + ' 回合', 2600, true);
+    var resumeSettle = !!(loaded.h && nv);
+    if(resumeSettle){
+      // 快照是在「选中之后」存的：把结果区和继续按钮一起放回去，
+      // 回到 pick 会让玩家重选一次同一回合，也能靠刷新挑更好的结果
+      var rz = $('resZone'), dd = $('dayOpts');
+      if(rz){ rz.innerHTML = loaded.h; S.phase = 'settle'; }
+      if(dd){ dd.classList.add('collapsed'); dd.style.pointerEvents = 'none'; }
+    }
+    toast(resumeSettle
+      ? '回到刚才那一步 · 第 ' + (S.round + 1) + ' / ' + ROUNDS.length + ' 回合'
+      : '接着上一局 · 第 ' + (S.round + 1) + ' / ' + ROUNDS.length + ' 回合', 2600, true);
   }catch(e){ clearResume(); }
 })();
 </script>
