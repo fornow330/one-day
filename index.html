@@ -860,7 +860,7 @@ var WAKE_OPTS = [
   {lb:'拉开窗帘，站在光里两分钟，喝一杯水', k:'rest', ds:'不刷手机，先让自己上线。', e:{energy:8,focus:10,faith:2},
    res:'光落在脸上，眼睛慢慢对焦。你还没开始干活，但你已经在了。'},
   {lb:'关掉闹钟，再睡二十分钟', k:'drift', ds:'身体舒服了，脑子更糊了。', e:{energy:12,focus:-8,faith:-8},
-   res:'醒来时更累。你从「来不及」的状态开始了一天。'},
+   res:'身体是舒服的，脑子更糊了。你从「来不及」的状态开始了一天。'},
   {lb:'坐起来，写三行：今天最重要的是哪一件事', k:'rest', ds:'先定方向，再起床。', e:{energy:4,focus:12,faith:6},
    res:'三行字，把今天从「一堆事」压成了「一件事」。'},
   {lb:'直接下楼走十分钟，先把身体叫醒', k:'rest', ds:'用身体启动，而不是用脑子启动。', e:{energy:10,focus:6,faith:3},
@@ -1412,7 +1412,7 @@ function buildRounds(){
         {lb:'去。见人，聊点真的', kind:'social', e:{energy:6,faith:8}, tags:['msg'],
          res:'饭桌上的一句话，可能值你三个月的摸索。'},
         {lb:'不去，也不干活，躺着', kind:'drift', e:{energy:4,faith:-6}, tags:[],
-         res:'你既没休息好，也没推进。时间被「算了」吃掉。'}
+         res:'你既没真的休息，也没推进。时间被「算了」吃掉。'}
       ]},
     { time:'18:30', tag:'晚饭',
       text:'晚饭。桌上有家人，或者只有你和手机。',
@@ -1644,7 +1644,8 @@ function renderHUD(){
   hset('pbBoss','a',Math.round(100 * S.bossHP / (S.bossMax || 100))); hset('pbBoss','vt',S.bossHP + ' / ' + S.bossMax);
 
   hset('buffFlow','c','buff flow' + (S.focus >= 85 ? ' on' : ''));
-  hset('buffCombo','c','buff combo' + (S.combo >= 3 ? ' on' : ''));   // 追加伤害从第 3 连才开始，2 连就点亮是假信号
+  // 灯亮 = 这一步真能吃到加成：title 写的是「连击 ≥3 且行动前专注 ≥60」，只看连击会亮着却不加伤
+  hset('buffCombo','c','buff combo' + (S.combo >= 3 && S.focus >= 60 ? ' on' : ''));
   hset('buffCombo','t', S.combo > 0 ? '连击 ×' + S.combo : '连击');
   hset('buffTired','c','buff tired' + (S.energy <= 15 ? ' on' : ''));
   hset('buffCrash','c','buff crash' + (S.crashNext ? ' on' : ''));
