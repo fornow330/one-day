@@ -1565,6 +1565,10 @@ function applyE(e, tags, kind, isWake){
   if(crashedNow) dk = Math.round(dk * 0.5);
   S.know = clamp(S.know + dk);
 
+  // 知行用行动「前」的值判定（伤害三档与分裂罚共用）：HUD 的知行灯看的就是这个值。
+  // 必须放在 if(e.boss) 外面——不带伤害的推也会吃分裂罚，写在里面会读成 undefined
+  var kb = (typeof before.k === 'number') ? before.k : S.know;
+
   // 伤害
   var dmg = 0;
   if(e.boss){
@@ -1572,9 +1576,7 @@ function applyE(e, tags, kind, isWake){
     // 心流加成也必须用行动「前」的专注：HUD 的心流灯是按下按钮前就亮的（看的是当前专注），
     // 用行动后的专注会出现「灯亮着、却一点加成都没吃到」——push 自带 −4 专注，正好把 85 擦掉
     var ff = 0.20 + Math.pow(Math.max(0,before.f)/100, 1.5) * 1.55;
-    // 知行的三档加成也用行动「前」的知行：HUD 的「知行合一 / 知行分裂」灯看的是当前值，
-    // 用行动后的值会出现「灯没亮却吃到 ×1.18」（推一把把知行从 74 顶到 80 的那一击）
-    var kb = (typeof before.k === 'number') ? before.k : S.know;
+    // 三档加成同样按 kb（行动前的知行）：用行动后的值会出现「灯没亮却吃到 ×1.18」
     if(kb >= 78) ff *= 1.18;
     else if(kb <= 32) ff *= 0.78;
     if(pid === 'knowdo' && kb >= 70) ff *= 1.10;
