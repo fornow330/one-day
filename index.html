@@ -660,7 +660,7 @@
     <div class="rule"></div>
 
     <p class="brief">这不是打卡工具，是一场 <b>十分钟的游戏</b>。先定醒来的第一件事、你是谁、你怕什么、一年后怎么算赢、你要打赢什么，再挑三个杠杆，然后一回合过完这一天。</p>
-    <p class="brief">精力会耗光，专注每回合都在漏，走神会累积杂念，还会随时被突发事打断。<b>蛮干一定撑不到晚上。</b><br>还有一条「知行合一」：只学不做会掉，做了它会涨——它决定你今天打得动多少。</p>
+    <p class="brief">精力会耗光，专注每回合都在漏，走神会累积杂念，还会随时被突发事打断。<b>蛮干也能撑到晚上，只是到晚上，你会先把自己耗空。</b><br>还有一条「知行合一」：只学不做会掉，做了它会涨——它决定你今天打得动多少。</p>
 
     <div class="flow">
       <div><span class="k">01—06</span><span class="v">早上：六个选择</span></div>
@@ -1134,6 +1134,14 @@ function loadResume(){
   if(n.bossMax <= 0 || n.bossHP < 0 || n.bossHP > n.bossMax){ clearResume(); return null; }
   var v = st.v;
   if(v && !(Array.isArray(v.opts) && v.opts.length && typeof v.text === 'string' && typeof v.tag === 'string')) v = null;
+  // 选项本身也要完整：只有 lb 的残卡会让 choose() 读到 undefined.e 抛错，
+  // 结果区留空、选项又不折叠，「继续」按钮也不在——玩家就此卡死在同一回合
+  if(v){
+    for(var vo=0; vo<v.opts.length; vo++){
+      var o0 = v.opts[vo];
+      if(!o0 || typeof o0.lb !== 'string' || typeof o0.res !== 'string' || !o0.e || typeof o0.e !== 'object'){ v = null; break; }
+    }
+  }
   var h = (typeof st.h === 'string' && st.h.indexOf('contBtn') >= 0) ? st.h : '';
   return {s:n, v:v, h:h};
 }
@@ -1772,9 +1780,13 @@ function renderRound(){
 
 function choose(opt){
   if(S.phase !== 'pick') return;          // 连点保护：一个回合只结一次
+  if(!opt || typeof opt !== 'object') return;
+  // 选项字段缺一块也别抛错：抛在这里会停在「已选完」却既没有结果也没有「继续」的死局
+  var oe = (opt.e && typeof opt.e === 'object') ? opt.e : {};
+  var oKind = typeof opt.kind === 'string' ? opt.kind : '';
   S.phase = 'settle';
   beep(620,0.08,'triangle',0.05);
-  var r = applyE(opt.e, opt.tags || [], opt.kind);
+  var r = applyE(oe, Array.isArray(opt.tags) ? opt.tags : [], oKind);
 
   var zone = $('resZone');
   var d = '';
@@ -1782,7 +1794,7 @@ function choose(opt){
   var dE = S.energy - r.before.e, dF = S.focus - r.before.f, dA = S.faith - r.before.fa;
 
   if(dHP > 0) d += '<span class="chip up">BOSS −' + dHP + '</span>';
-  if(dHP === 0 && opt.e.boss && S.bossHP <= 0) d += '<span class="chip tag">BOSS 已清空</span>';
+  if(dHP === 0 && oe.boss && S.bossHP <= 0) d += '<span class="chip tag">BOSS 已清空</span>';
   if(dE) d += '<span class="chip ' + (dE>0?'up':'dn') + '">精力 ' + sgn(dE) + '</span>';
   if(dF) d += '<span class="chip ' + (dF>0?'up':'dn') + '">专注 ' + sgn(dF) + '</span>';
   if(dA) d += '<span class="chip ' + (dA>0?'up':'dn') + '">信念 ' + sgn(dA) + '</span>';
@@ -1795,15 +1807,15 @@ function choose(opt){
   if(r.crashedNow) d += '<span class="chip dn">宕机余波</span>';
 
   zone.innerHTML = (d ? '<div class="delta">'+d+'</div>' : '')
-    + '<p class="picked">你选了 · ' + esc(opt.lb) + '</p>'
-    + '<p class="res">' + esc(opt.res) + '</p>'
+    + '<p class="picked">你选了 · ' + esc(opt.lb || '这一步') + '</p>'
+    + '<p class="res">' + esc(opt.res || '') + '</p>'
     + '<button class="btn" id="contBtn">' + (S.round >= ROUNDS.length-1 ? '结束这一天' : '继续') + '</button>';
 
-  var value = dHP + (dA > 0 ? dA * 0.6 : 0) + (dE > 0 ? dE * 0.3 : 0) - (opt.kind === 'drift' ? 6 : 0);
+  var value = dHP + (dA > 0 ? dA * 0.6 : 0) + (dE > 0 ? dE * 0.3 : 0) - (oKind === 'drift' ? 6 : 0);
   // 光靠「精力回得多」不该被评成今天最佳的一步：要么真打掉了血，要么守住了信念
   var worth = dHP > 0 || dA >= 6;
-  if(worth && value > 0 && (!S.best || value > S.best.v)) S.best = {v:value, t:opt.lb};
-  if(opt.kind === 'drift' && (!S.worst || value < S.worst.v)) S.worst = {v:value, t:opt.lb};
+  if(worth && value > 0 && (!S.best || value > S.best.v)) S.best = {v:value, t:opt.lb || '这一步'};
+  if(oKind === 'drift' && (!S.worst || value < S.worst.v)) S.worst = {v:value, t:opt.lb || '这一步'};
 
   var dl = $('dayOpts');
   dl.classList.add('collapsed');
@@ -1881,7 +1893,9 @@ function computeResult(){
   var grade, title, verdict;
   if(S.bossHP === 0 && S.faith > 10){
     grade = 'S+'; title = '今天通关了';
-    verdict = '「<b>' + esc(S.boss.name) + '</b>」的血条清零了。不是因为你今天特别有意志力，是因为你排对了顺序，也留够了力气：先打最硬的，剩下的时间才给别人。'
+    verdict = '「<b>' + esc(S.boss.name) + '</b>」的血条清零了。不是因为你今天特别有意志力，是因为你排对了顺序'
+      + (S.energy >= 35 ? '，也留够了力气' : '，虽然到晚上力气已经见了底')
+      + '：先打最硬的，剩下的时间才给别人。'
       + (finalBlow ? '最后一格是你用一整天的知行一致顶进去的——不是想通了才做，是做到了才想通。' : '这一天值得被复制。');
   } else if(S.bossHP === 0){
     grade = 'A'; title = '打通了，但快撑不住了';
@@ -2136,6 +2150,8 @@ else setTimeout(renderHist, 80);
     S.know   = clamp(typeof n.know   === 'number' ? n.know   : 44);
     S.knowPushes = num(n.knowPushes, 0);
     S.bossMax = num(n.bossMax, DIFFS[S.diff].bossMax);
+    // 血量上限只可能来自两个难度（155 / 186）：快照里的离谱值会让这一天注定打不完
+    if(!(S.bossMax >= 100 && S.bossMax <= 400)) S.bossMax = DIFFS[S.diff].bossMax;
     S.bossHP  = Math.max(0, Math.min(S.bossMax, num(n.bossHP, S.bossMax)));
     // 一局最多 15 回合，连击不可能超过它；不设上限会让坏快照把 HUD 写成「连击 ×99」
     S.combo = Math.min(15, Math.max(0, num(n.combo, 0)));
