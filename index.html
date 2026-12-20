@@ -1169,7 +1169,7 @@ var STEPS = [
     opts: WAKE_OPTS,
     pick:function(i){ S.wake = i; } },
   { title:'今天，你是谁？',
-    hint:'不是职业，是你今天愿意按哪种方式行事。每个身份都带一个被动。',
+    hint:'不是职业，是你今天愿意按哪种方式行事。每个身份带一个被动和一份开局属性。',
     // 身份除了被动，还带一份开局属性（+4~+10）：不写出来，玩家就是在看不见数值的情况下做选择。
     // 放名字后面（「手艺人 · 专注+8」）而不是描述里，见 320 宽也挤不出一行
     opts: IDENTITIES.map(function(x){
@@ -1468,6 +1468,7 @@ function buildRounds(){
 
 var ROUNDS = [];
 var VIEW = null;
+var _noCrashOnce = false;   // 见 renderRound：续局恢复「已选完」状态时，跳过这一次停机结算
 
 function startDay(){
   S.resultSaved = false;
@@ -1725,9 +1726,13 @@ function renderRound(){
   }
 
   // 精力耗尽：被迫停机一次
+  // _noCrashOnce：断点续局回到「已选完、正在看后果」时，这一回合的账已经记过了，
+  // 停机（精力回 20 / 信念 −6 / 杂念 +1）属于「下一回合开头」。不跳过的话，刷新一下
+  // 就会立刻把下一回合的停机提前收掉：HUD 从 0 变成 20、信念少 6，结算还会因为
+  // 精力 20 ≥ 15 而少扣 4 分——刷新成了赚分手段
   // 不再限制 round>0：坏存档/续局可能带着 energy=0 落在第 1 回合，
   // 那样玩家会在开局就被白扣一次宕机。醒来那一步不可能把精力扣到 0，放宽是安全的
-  if(S.energy <= 0){
+  if(S.energy <= 0 && !_noCrashOnce){
     var wasCrash = S.crashNext;   // 上一回合是否已经记过宕机（applyE 里扣了 10 点信念并置了减半）
     S.energy = 20; S.faith = clamp(S.faith - 6); S.noise = Math.min(3, S.noise + 1);
     // 没走过 applyE 的宕机（续局/坏档带着 0 精力落在回合开头）：减半与计数都不能凭空消失，
@@ -1738,6 +1743,7 @@ function renderRound(){
       : '精力耗尽：停二十分钟，精力回 20、信念 −6、杂念 +1；下回合专注/信念/知行/伤害减半', 3200, true);
   }
 
+  _noCrashOnce = false;   // 只豁免这一次渲染
   var view = {time:r.time, tag:r.tag, text:r.text, opts:r.opts, crisis:false, _ri:S.round};
   var decided = !!(VIEW && VIEW._ri === S.round);
   if(r.crisis){
@@ -2234,6 +2240,8 @@ else setTimeout(renderHist, 80);
     }catch(e){}
     // 把这次突发的决定交回给 renderRound（_ri 对齐当前回合即视为「本回合已定」）
     VIEW = nv ? {_ri:S.round, crisis:!!nv.crisis, tag:nv.tag, text:nv.text, opts:nv.opts} : null;
+    // 恢复的是「已选完」的快照：这一回合的账已经记过，别再让 renderRound 收一次停机
+    _noCrashOnce = !!(loaded.h && nv);
     $('hudBoss').textContent = 'BOSS · ' + ((S.boss && S.boss.name) || '未设定');
     show('screen-day');
     renderRound();
