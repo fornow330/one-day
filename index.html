@@ -1265,7 +1265,10 @@ function renderFoot(){
   var st = STEPS[stepIdx];
   if(!st.multi) return;
   var ok = picked.length === st.multi;
-  var label = (stepIdx === STEPS.length - 1 ? '就这样，开始这一天' : '下一步');
+  // 选不满时按钮是灰的（pointer-events 也为 none），不给字就等于「点了没反应、也没说为什么」
+  var label = ok
+    ? (stepIdx === STEPS.length - 1 ? '就这样，开始这一天' : '下一步')
+    : ('再选 ' + (st.multi - picked.length) + ' 张');
   var btn = document.getElementById('nextStep');
   if(!btn){                                   // 只建一次，之后仅改状态
     $('setupFoot').innerHTML = '<button class="btn" id="nextStep"></button>';
