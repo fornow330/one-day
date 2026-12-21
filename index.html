@@ -26,8 +26,8 @@
     --dim:#9a9186;
     --amber:#e8b04b;
     --red:#d9603b;
-    "Songti SC","Noto Serif SC",Georgia,"Times New Roman",serif;
-    -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC","Helvetica Neue",sans-serif;
+    --serif:"Songti SC","Noto Serif SC",Georgia,"Times New Roman",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC","Helvetica Neue",sans-serif;
     --mono:ui-monospace,SFMono-Regular,Menlo,"SF Mono",monospace;
     --gap-s:clamp(5px,1.1vh,10px);
     --gap-m:clamp(8px,1.8vh,16px);
@@ -2161,8 +2161,9 @@ document.addEventListener('keydown', function(ev){
   }
   if(k === 'Enter'){
     var ae2 = document.activeElement;
-    // 这两个按钮交给浏览器原生处理，别抢它们的默认动作
-    if(ae2 && (ae2.id === 'backBtn' || ae2.id === 'resetBtn')) return;
+    // 这几个按钮交给浏览器原生处理，别抢它们的默认动作：
+    // 静音键尤其不能抢——在结算页按 Enter 想关声音，结果被当成「再过一天」直接开了新局
+    if(ae2 && (ae2.id === 'backBtn' || ae2.id === 'resetBtn' || ae2.id === 'muteBtn')) return;
     // 开场页：焦点不在按钮上时（刚载入、刚从结算回来），Enter 就是「开始这一天」。
     // 焦点在按钮上就交给浏览器，免得一次回车按两遍
     if($('screen-intro').classList.contains('on')){
