@@ -760,10 +760,10 @@
   <section class="screen" id="screen-result" tabindex="-1" aria-label="结算">
     <div class="kicker" id="resKicker">结算 · 今天结束</div>
     <div class="grade-row">
-      <div class="grade" id="resGrade" role="status" aria-live="polite">B</div>
+      <div class="grade" id="resGrade" role="status" aria-live="polite">—</div>
       <div class="grade-sub">
         <span class="t1" id="resTitle" role="heading" aria-level="3">专注的手艺人</span>
-        <span class="t2" id="resScore">得分 63 / 100</span>
+        <span class="t2" id="resScore">—</span>
         <span class="t3" id="resKnow">知行 —</span>
       </div>
     </div>
@@ -1720,6 +1720,7 @@ function renderQuests(){
 }
 
 var _keyMode = false;   // 最近一次输入是否来自键盘：决定要不要迁焦点
+var _kbUntil = 0;       // 键盘选选项的静默窗口（只挡连发的重复键，不挡手快的键盘玩家）
 document.addEventListener('pointerdown', function(){ _keyMode = false; }, true);
 document.addEventListener('keydown', function(){ _keyMode = true; }, true);
 
@@ -1827,6 +1828,7 @@ function renderRound(){
   if(dl.className !== 'opts') dl.className = 'opts';
   if(dl.style.pointerEvents) dl.style.pointerEvents = '';
   S.lockUntil = performance.now() + 460;   // 回合刚变：横屏时「继续」正压在选项上，手快双击会白白替玩家选一回合
+  _kbUntil = performance.now() + 80;       // 键盘另算：460ms 对按键来说太长了，会把键盘玩家手快的那一下吃掉
   renderHUD(); renderQuests();
   if(_keyMode){ try{ dl.focus({preventScroll:true}); }catch(e){} }
   saveResume();
@@ -2124,7 +2126,7 @@ $('dayOpts').addEventListener('click', function(ev){
   var b = pickOpt(ev); if(!b) return;
   if($('dayOpts').classList.contains('collapsed')) return;
   if(ev.detail > 1) return;   // 同一位置的连击第二下：不给它替玩家做决定
-  if(performance.now() < (S.lockUntil || 0)) return;   // 刚换回合，忽略余波点击
+  if(ev.isTrusted && performance.now() < (S.lockUntil || 0)) return;   // 刚换回合，忽略手指的余波点击（键盘走的点击不该被这条挡）
   var idx = parseInt(b.getAttribute('data-i'), 10);
   if(!VIEW || !VIEW.opts || !VIEW.opts[idx]) return;
   choose(VIEW.opts[idx]);
@@ -2218,7 +2220,7 @@ document.addEventListener('keydown', function(ev){
   else if(/^[a-zA-Z]$/.test(k)) i = 9 + k.toLowerCase().charCodeAt(0) - 97;   // 字母 = 第 10 项起
   if(i < 0) return;
   if($('screen-day').classList.contains('on')){
-    if(performance.now() < (S.lockUntil || 0)) return;
+    if(performance.now() < _kbUntil) return;   // 只挡同一个键的连发
     var dbs = $('dayOpts').querySelectorAll('.opt');
     var di = (k >= '1' && k <= '9') ? i : (k.toLowerCase().charCodeAt(0) - 97);
     var b = dbs[di];
