@@ -725,7 +725,7 @@
       <!-- 知行是全游戏最贵的一条（14% 分数 + 伤害三档），但「硬撑掉知行」这条规则原本一行字都没写：
            一路硬推的人只会看到它往下掉，还以为坏了 -->
       <div class="knowrow" id="pbKnow" role="progressbar" aria-label="知行合一" aria-valuemin="0" aria-valuemax="100" aria-valuenow="44"
-           title="硬推时专注 ≥40 且精力 >12 才算「做到」：知行 +6（心行者 +9；连续第三次硬推起每次再 +2）；不达标就是硬撑，知行 −4。走神 −10 并清空连推；看攻略 −6；休息/陪伴 +3；每回合自然 −2。知行 ≥78 伤害 ×1.18；≤32 伤害 ×0.78，且硬推还会再掉 2 点信念">
+           title="硬推时专注 ≥40 且精力 >12 才算「做到」：知行 +8（心行者 +11；连续第三次硬推起每次再 +2）；不达标就是硬撑，知行 −4。走神 −10 并清空连推；看攻略 −6；休息/陪伴 +3。以上都还要再叠加每回合的自然 −2：硬推净 +6、心行者净 +9、硬撑净 −6、走神净 −12。知行 ≥78 伤害 ×1.18；≤32 伤害 ×0.78，且硬推还会再掉 2 点信念">
         <div class="top"><span class="n">知行合一</span><span class="v" id="vKnow">44%</span></div>
         <span class="track"><span class="fill know" id="bKnow" style="transform:scaleX(0.44)"></span></span>
       </div>
@@ -2286,8 +2286,28 @@ else setTimeout(renderHist, 80);
     // 结构不全的 best/worst 会让结算页显示出 undefined
     S.best = (n.best && typeof n.best.t === 'string' && typeof n.best.v === 'number' && isFinite(n.best.v)) ? {v:n.best.v, t:n.best.t} : null;
     S.worst = (n.worst && typeof n.worst.t === 'string' && typeof n.worst.v === 'number' && isFinite(n.worst.v)) ? {v:n.worst.v, t:n.worst.t} : null;
-    S.usedCrisis = Array.isArray(n.usedCrisis) ? n.usedCrisis : [];
-    S.crisisMap = (n.crisisMap && typeof n.crisisMap === 'object') ? n.crisisMap : {};
+    // 突发卡记录同样要洗：非整数/越界值会骗过 typeof number，让 CRISES[2.5] 取空——
+    // 那一回合的突发就静默消失（这一天少一次危机），而 usedCrisis 里的脏条目又让去重失效，
+    // 同一天里同一张危机卡可能出现两次
+    S.usedCrisis = [];
+    if(Array.isArray(n.usedCrisis)){
+      for(var ui=0; ui<n.usedCrisis.length; ui++){
+        var uc = n.usedCrisis[ui];
+        if(typeof uc === 'number' && uc === Math.floor(uc) && uc >= 0 && uc < CRISES.length && S.usedCrisis.indexOf(uc) < 0) S.usedCrisis.push(uc);
+      }
+    }
+    S.crisisMap = {};
+    if(n.crisisMap && typeof n.crisisMap === 'object'){
+      for(var mKey in n.crisisMap){
+        if(!n.crisisMap.hasOwnProperty(mKey)) continue;
+        var mRound = parseInt(mKey, 10), mVal = n.crisisMap[mKey];
+        // ROUNDS 此刻还是空数组（startDay 才建），上限只能写死 15
+        if(!(mRound >= 0 && mRound < 15) || String(mRound) !== String(mKey)) continue;
+        if(typeof mVal !== 'number' || mVal !== Math.floor(mVal)) continue;
+        if(mVal < -1 || mVal >= CRISES.length) continue;
+        S.crisisMap[mRound] = mVal;
+      }
+    }
     S.settled = null; S.resultSaved = false; S.phase = 'pick'; S.lockUntil = 0;
     // 下面这一次 renderRound 是重画「已经漏过的这一回合」：不许再扣一次专注
     _noDecayOnce = true;
