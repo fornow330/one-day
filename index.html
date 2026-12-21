@@ -730,7 +730,7 @@
       </div>
       <div class="buffs" id="hudBuffs">
         <span class="buff flow" id="buffFlow" title="专注 ≥85：这一步额外加伤害">心流</span>
-        <span class="buff combo" id="buffCombo" title="连击 ≥3 且行动前专注 ≥60：额外 +6 到 +8 伤害（连击×2，封顶 8）">连击 ×2</span>
+        <span class="buff combo" id="buffCombo" title="这一步硬推、连击到 ×3 以上，且专注 ≥60：这一下额外 +6 到 +8 伤害（连击×2，封顶 8）">连击 ×2</span>
         <span class="buff tired" id="buffTired" title="精力 ≤15：伤害 ×0.6，信念收益减半">透支</span>
         <span class="buff crash" id="buffCrash" title="宕机余波：下一回合选项带来的专注、信念、知行与伤害减半；精力结算与杠杆奖励照常">宕机 · 下回合减半</span>
         <span class="buff noise" id="buffNoise" title="每层杂念让伤害 −10%，最多 −30%；休息可以清一层">杂念 ×1</span>
@@ -1597,7 +1597,9 @@ function applyE(e, tags, kind, isWake){
     else if(kb <= 32) ff *= 0.78;
     if(pid === 'knowdo' && kb >= 70) ff *= 1.10;
     if(before.f >= 85) ff += (pid === 'flow' ? 0.3 : 0.18);
-    ff *= (1 - Math.min(0.30, S.noise * 0.10));
+    // 杂念罚也按「行动前」的层数：走神这一击会先给自己加一层，
+    // 用加完的值等于 HUD 写着「杂念 ×1」、实际按 ×2 结账（休息清层则会反向多给一档）
+    ff *= (1 - Math.min(0.30, before.noise * 0.10));
     if(tired) ff *= 0.6;
     if(crashedNow) ff *= 0.5;
     dmg = Math.round(e.boss * ff * (diff.dmg || 3.2));
@@ -1670,7 +1672,9 @@ function renderHUD(){
 
   hset('buffFlow','c','buff flow' + (S.focus >= 85 ? ' on' : ''));
   // 灯亮 = 这一步真能吃到加成：title 写的是「连击 ≥3 且行动前专注 ≥60」，只看连击会亮着却不加伤
-  hset('buffCombo','c','buff combo' + (S.combo >= 3 && S.focus >= 60 ? ' on' : ''));
+  // 连击灯要「提前一格」：现在连击 2、这一步硬推完就是 3，加成本来就已经吃到（+6），
+  // 灯还灭着就成了「灯没亮却吃了加成」——和知行三档当初那个 bug 是同一个形状
+  hset('buffCombo','c','buff combo' + (S.combo >= 2 && S.focus >= 60 ? ' on' : ''));
   hset('buffCombo','t', S.combo > 0 ? '连击 ×' + S.combo : '连击');
   hset('buffTired','c','buff tired' + (S.energy <= 15 ? ' on' : ''));
   hset('buffCrash','c','buff crash' + (S.crashNext ? ' on' : ''));
@@ -1679,7 +1683,7 @@ function renderHUD(){
   hset('buffUnion','c','buff union' + (S.know >= 78 ? ' on' : ''));
   hset('buffSplit','c','buff split' + (S.know <= 32 ? ' on' : ''));
   hset('buffClear','c','buff clear' + (S.bossHP <= 0 ? ' on' : ''));
-  var anyBuff = S.focus >= 85 || (S.combo >= 3 && S.focus >= 60) || S.energy <= 15 || S.crashNext || S.noise > 0
+  var anyBuff = S.focus >= 85 || (S.combo >= 2 && S.focus >= 60) || S.energy <= 15 || S.crashNext || S.noise > 0
              || S.know >= 78 || S.know <= 32 || S.bossHP <= 0;
   hset('hudBuffs','c','buffs' + (anyBuff ? '' : ' none'));
 }
