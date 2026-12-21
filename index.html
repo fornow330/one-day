@@ -2243,18 +2243,21 @@ else setTimeout(renderHist, 80);
     S.focus  = clamp(typeof n.focus  === 'number' ? n.focus  : 50);
     S.faith  = clamp(typeof n.faith  === 'number' ? n.faith  : 35);
     S.know   = clamp(typeof n.know   === 'number' ? n.know   : 44);
-    S.knowPushes = num(n.knowPushes, 0);
+    // 计数类字段一律取整：坏快照里的 3.7 会让 ROUNDS[3.7] 取空、退回最后一回合，
+    // HUD 还会写出「回合 4.7 / 15」；combo/noise/crashed 带小数则会写出「连击 ×2.5」
+    // 「杂念 ×1.5」（1.5 层按 −15% 结账，而说明写的是每层 −10%）「宕机了 1.5 次」
+    S.knowPushes = Math.max(0, Math.round(num(n.knowPushes, 0)));
     // 血量必须是整数：小数会让 HUD 写出「120 / 150.5」这种读不懂的数
     S.bossMax = Math.round(num(n.bossMax, DIFFS[S.diff].bossMax));
     // 血量上限只可能来自两个难度（155 / 186）：快照里的离谱值会让这一天注定打不完
     if(!(S.bossMax >= 100 && S.bossMax <= 400)) S.bossMax = DIFFS[S.diff].bossMax;
     S.bossHP  = Math.round(Math.max(0, Math.min(S.bossMax, num(n.bossHP, S.bossMax))));
     // 一局最多 15 回合，连击不可能超过它；不设上限会让坏快照把 HUD 写成「连击 ×99」
-    S.combo = Math.min(15, Math.max(0, num(n.combo, 0)));
-    S.maxCombo = Math.min(15, Math.max(0, num(n.maxCombo, 0)));
-    S.noise = Math.max(0, Math.min(3, num(n.noise, 0)));
-    S.crashNext = !!n.crashNext; S.crashed = Math.max(0, num(n.crashed, 0));
-    S.knowInputs = Math.max(0, num(n.knowInputs, 0));
+    S.combo = Math.min(15, Math.max(0, Math.round(num(n.combo, 0))));
+    S.maxCombo = Math.min(15, Math.max(0, Math.round(num(n.maxCombo, 0))));
+    S.noise = Math.max(0, Math.min(3, Math.round(num(n.noise, 0))));
+    S.crashNext = !!n.crashNext; S.crashed = Math.max(0, Math.round(num(n.crashed, 0)));
+    S.knowInputs = Math.max(0, Math.round(num(n.knowInputs, 0)));
     S.identity = n.identity; S.goal = n.goal; S.anti = n.anti; S.boss = n.boss;
     // 身份是有机制的单例对象（带 bonus / passive）：反序列化出来的是副本，
     // 一旦缺字段，被动会静默失效而界面照样写着「精力消耗更少」——按 id（其次 name）找回正本
@@ -2279,7 +2282,7 @@ else setTimeout(renderHist, 80);
     S.done = (n.done && typeof n.done === 'object') ? n.done : {};
     // 归一化可能把清单换成别的卡：done 里遗留的旧键会让新补进来的卡一开局就显示成「已完成」
     for(var dk in S.done){ if(S.done.hasOwnProperty(dk) && S.quests.indexOf(dk) < 0) delete S.done[dk]; }
-    S.round = Math.max(0, Math.min(14, num(n.round, 0)));
+    S.round = Math.max(0, Math.min(14, Math.round(num(n.round, 0))));
     // 结构不全的 best/worst 会让结算页显示出 undefined
     S.best = (n.best && typeof n.best.t === 'string' && typeof n.best.v === 'number' && isFinite(n.best.v)) ? {v:n.best.v, t:n.best.t} : null;
     S.worst = (n.worst && typeof n.worst.t === 'string' && typeof n.worst.v === 'number' && isFinite(n.worst.v)) ? {v:n.worst.v, t:n.worst.t} : null;
