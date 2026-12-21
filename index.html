@@ -1863,11 +1863,14 @@ function choose(opt){
     + '<p class="res">' + esc(opt.res || '') + '</p>'
     + '<button class="btn" id="contBtn">' + (S.round >= ROUNDS.length-1 ? '结束这一天' : '继续') + '</button>';
 
-  var value = dHP + (dA > 0 ? dA * 0.6 : 0) + (dE > 0 ? dE * 0.3 : 0) - (oKind === 'drift' ? 6 : 0);
+  // 「看完再说明天开始」和走神一样是让步：这个游戏整局都在讲知行分裂，
+  // 只记 drift 会让一整天刷攻略的人看到「没有明显让步——这是好事」，和 C 档评语直接打架
+  var giveup = (oKind === 'drift' || oKind === 'know');
+  var value = dHP + (dA > 0 ? dA * 0.6 : 0) + (dE > 0 ? dE * 0.3 : 0) - (giveup ? 6 : 0);
   // 光靠「精力回得多」不该被评成今天最佳的一步：要么真打掉了血，要么守住了信念
-  var worth = dHP > 0 || dA >= 6;
+  var worth = dHP > 0 && !giveup || dA >= 6;
   if(worth && value > 0 && (!S.best || value > S.best.v)) S.best = {v:value, t:opt.lb || '这一步'};
-  if(oKind === 'drift' && (!S.worst || value < S.worst.v)) S.worst = {v:value, t:opt.lb || '这一步'};
+  if(giveup && (!S.worst || value < S.worst.v)) S.worst = {v:value, t:opt.lb || '这一步'};
 
   var dl = $('dayOpts');
   dl.classList.add('collapsed');
