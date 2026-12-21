@@ -1166,7 +1166,15 @@ function renderHist(){
 var STEPS = [
   { title:'醒来的第一分钟，你做了什么？',
     hint:'一天的方向，常常在还没下床时就定了。',
-    opts: WAKE_OPTS,
+    // 醒来这五分钟的差分比身份还大（最狠一条 专注 −16），和身份一样必须把数值写在卡上：
+    // 只写「一天从别人的议程开始」，等于让玩家在看不见代价的情况下做早上第一个、也最重的选择
+    opts: WAKE_OPTS.map(function(x){
+      var e = x.e || {}, t = [];
+      if(e.energy) t.push('精力 ' + sgn(e.energy));
+      if(e.focus)  t.push('专注 ' + sgn(e.focus));
+      if(e.faith)  t.push('信念 ' + sgn(e.faith));
+      return {lb:x.lb, ds:(x.ds || '') + '　' + t.join(' · ')};
+    }),
     pick:function(i){ S.wake = i; } },
   { title:'今天，你是谁？',
     hint:'不是职业，是你今天愿意按哪种方式行事。每个身份带一个被动和一份开局属性。',
