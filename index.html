@@ -1999,15 +1999,19 @@ function computeResult(){
   } else if(S.know <= 32 && progress < 45){
     // 这一档的进度可以到 44%：把四成血都说成「几乎没动」是在替玩家抹掉成绩
     var moved = progress < 20 ? '几乎没动' : '才推到 ' + progress + '%，还没过半';
+    // 字母要跟着分数走：这一档只负责把「知行分裂」讲清楚，不能拿 C 当兜底。
+    // 以前分数掉到 10 也照样给 C，历史列表里并排出现「10 分 C」和「55 分 D」（信念崩的那局），
+    // 玩家只会觉得评级坏了 —— 评语说的是「几乎一点没动」，字母却比 D 高，前后自己打架
+    var knowGrade = (score >= 34) ? 'C' : 'D';
     if(progress < 8){                      // 那件事几乎没动过：不是「输入太多」，是压根没开始
-      grade = 'C'; title = '今天没有落地';
+      grade = knowGrade; title = '今天没有落地';
       verdict = '「<b>' + esc(S.boss.name) + '</b>」几乎一点没动。今天不是被谁打断，是一直没真正开始——休息、回消息、等状态，都比它容易。明天不用做多，从「<b>' + esc(S.boss.first) + '</b>」开始，只做三分钟。';
     }else if(num(S.knowInputs,0) > 0){
-      grade = 'C'; title = '知道很多，做出来很少';
+      grade = knowGrade; title = '知道很多，做出来很少';
       verdict = '你今天输入了不少：攻略、方法、别人的经验。但「<b>' + esc(S.boss.name) + '</b>」' + moved + '——王阳明说得更狠：<b>知而不行，只是未知</b>。明天不要再看新东西，先把昨天知道的那一件做三分钟。';
     }else{
       // 知行也低，但整天没看过任何「攻略/方法」——那不是「输入太多」，是压根没上手，或者每次使劲都没稳住
-      grade = 'C'; title = '今天没有落地';
+      grade = knowGrade; title = '今天没有落地';
       verdict = '「<b>' + esc(S.boss.name) + '</b>」' + moved + '，而知行也一路往下掉。今天并不是学得太多来不及做，是每次使劲都没能稳住——刷手机、躺着、等状态，每一样都比它轻松。明天不用计划，先把「<b>' + esc(S.boss.first) + '</b>」做三分钟。';
     }
   } else if(score >= 86){
