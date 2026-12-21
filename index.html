@@ -737,7 +737,7 @@
         <span class="buff flow" id="buffFlow" title="专注 ≥85：这一步额外加伤害">心流</span>
         <span class="buff combo" id="buffCombo" title="这一步硬推、连击到 ×3 以上，且专注 ≥60：这一下额外 +6 到 +8 伤害（连击×2，封顶 8）">连击 ×2</span>
         <span class="buff tired" id="buffTired" title="精力 ≤15：伤害 ×0.6，选项里的信念收益减半（杠杆奖励照常给）">透支</span>
-        <span class="buff crash" id="buffCrash" title="宕机余波：下一回合选项带来的专注、信念、知行与伤害减半；精力结算与杠杆奖励照常">宕机 · 下回合减半</span>
+        <span class="buff crash" id="buffCrash" title="宕机余波：接下来这一次选择的专注、信念、知行与伤害减半；精力结算与杠杆奖励照常">宕机 · 减半</span>
         <span class="buff noise" id="buffNoise" title="每层杂念让伤害 −10%，最多 −30%；休息可以清一层">杂念 ×1</span>
         <span class="buff union" id="buffUnion" title="知行 ≥78：伤害 ×1.18">知行合一</span>
         <span class="buff split" id="buffSplit" title="知行 ≤32：伤害 ×0.78，硬推时还会掉信念">知行分裂</span>
@@ -1767,8 +1767,8 @@ function renderRound(){
     // 否则提示写着「下回合效果减半」，实际一点没减
     if(!wasCrash){ S.crashNext = true; S.crashed++; }
     toast(wasCrash
-      ? '精力耗尽：停二十分钟，精力回 20、信念 −16（宕机 −10、停机 −6）、杂念 +1；下回合专注/信念/知行/伤害减半'
-      : '精力耗尽：停二十分钟，精力回 20、信念 −6、杂念 +1；下回合专注/信念/知行/伤害减半', 3200, true);
+      ? '精力耗尽：停二十分钟，精力回 20、信念 −16（宕机 −10、停机 −6）、杂念 +1；接下来这一次选择专注/信念/知行/伤害减半'
+      : '精力耗尽：停二十分钟，精力回 20、信念 −6、杂念 +1；接下来这一次选择专注/信念/知行/伤害减半', 3200, true);
   }
 
   _noCrashOnce = false;   // 只豁免这一次渲染
@@ -1880,7 +1880,7 @@ function choose(opt){
   dl.style.pointerEvents = 'none';
 
   if(_keyMode){ try{ $('contBtn').focus({preventScroll:true}); }catch(e){} }
-  if(S.crashNext) toast(S.round >= ROUNDS.length - 1 ? '宕机：最后一点力气也用完了' : '宕机：下一回合的收益与伤害减半');
+  if(S.crashNext) toast(S.round >= ROUNDS.length - 1 ? '宕机：最后一点力气也用完了' : '宕机：接下来这一次选择的收益与伤害减半');
   else if(r.tagged.length) toast('杠杆完成 · ' + r.tagged[0] + (r.tagged.length>1 ? ' 等' : ''));
   // 硬撑不算「做到」：专注不够或精力见底时硬推，知行是反着掉的。不说一句，玩家只会觉得知行坏了
   else if(oKind === 'push' && dK <= -4) toast('这一下不算「做到」：专注低于 40 或精力 ≤12 时硬撑，知行反着掉（' + sgn(dK) + '）', 3000, true);
