@@ -923,6 +923,19 @@ var DIFFS = {
   hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:186, decay:5, cost:1.10, dmg:4.4}
 };
 
+/* 难度按钮上的数字从 DIFFS 生成：以前是三处手抄（HTML 两处按钮 + 常量），
+   调平衡时漏改一处，玩家看到的数字就和真正的血条对不上 */
+(function syncDiffLabels(){
+  try{
+    var bs = document.querySelectorAll('.diff[data-d]');
+    for(var i=0;i<bs.length;i++){
+      var d = DIFFS[bs[i].getAttribute('data-d')];
+      var dd = d ? bs[i].querySelector('.dd') : null;
+      if(dd) dd.textContent = '精力 ' + d.energy + ' · 专注 −' + d.decay + ' · BOSS ' + d.bossMax;
+    }
+  }catch(e){}
+})();
+
 /* ================= 状态 ================= */
 var S = {
   diff:'normal',   // 启动后由 loadDiff() 覆盖
