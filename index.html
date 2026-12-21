@@ -722,7 +722,10 @@
           <span class="track"><span class="fill faith" id="bFaith" style="transform:scaleX(0.35)"></span></span>
         </div>
       </div>
-      <div class="knowrow" id="pbKnow" role="progressbar" aria-label="知行合一" aria-valuemin="0" aria-valuemax="100" aria-valuenow="44">
+      <!-- 知行是全游戏最贵的一条（14% 分数 + 伤害三档），但「硬撑掉知行」这条规则原本一行字都没写：
+           一路硬推的人只会看到它往下掉，还以为坏了 -->
+      <div class="knowrow" id="pbKnow" role="progressbar" aria-label="知行合一" aria-valuemin="0" aria-valuemax="100" aria-valuenow="44"
+           title="硬推时专注 ≥40 且精力 >12 才算「做到」：知行 +6（心行者 +9；连续第三次硬推起每次再 +2）；不达标就是硬撑，知行 −4。走神 −10 并清空连推；看攻略 −6；休息/陪伴 +3；每回合自然 −2。知行 ≥78 伤害 ×1.18；≤32 伤害 ×0.78，且硬推还会再掉 2 点信念">
         <div class="top"><span class="n">知行合一</span><span class="v" id="vKnow">44%</span></div>
         <span class="track"><span class="fill know" id="bKnow" style="transform:scaleX(0.44)"></span></span>
       </div>
@@ -1879,6 +1882,8 @@ function choose(opt){
   if(_keyMode){ try{ $('contBtn').focus({preventScroll:true}); }catch(e){} }
   if(S.crashNext) toast(S.round >= ROUNDS.length - 1 ? '宕机：最后一点力气也用完了' : '宕机：下一回合的收益与伤害减半');
   else if(r.tagged.length) toast('杠杆完成 · ' + r.tagged[0] + (r.tagged.length>1 ? ' 等' : ''));
+  // 硬撑不算「做到」：专注不够或精力见底时硬推，知行是反着掉的。不说一句，玩家只会觉得知行坏了
+  else if(oKind === 'push' && dK <= -4) toast('这一下不算「做到」：专注低于 40 或精力 ≤12 时硬撑，知行反着掉（' + sgn(dK) + '）', 3000, true);
 
   renderHUD(); renderQuests();
   saveResume();   // 存下「已选完、正在看后果」这一步，刷新不必重选
