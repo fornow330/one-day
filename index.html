@@ -1549,7 +1549,12 @@ function applyE(e, tags, kind, isWake){
   var pid = S.identity ? S.identity.passive : '';
   var diff = DIFFS[S.diff] || DIFFS.normal;
 
-  var de = e.energy || 0, df = e.focus || 0, dfa = e.faith || 0;
+  // 数值先统一转成有限数：手滑写成字符串（energy:'-8'，引号多打一对）或坏快照带进来的脏值，
+  // 会让「S.faith + dfa」变成字符串拼接（"30+5"），再被 clamp 的 +v 吞成 0——整条属性和信念
+  // 当场清零，既不报错、控制台也不留痕，HUD 只是安静地从 56 跳到 0，玩家只会觉得「坏了」。
+  // 认得出来的字符串（'-8'）照常生效，认不出来的（'abc'、undefined）按 0 算。
+  var de  = num(+e.energy, 0), df = num(+e.focus, 0), dfa = num(+e.faith, 0);
+  var eboss = num(+e.boss, 0);
 
   // 难度：精力消耗上调
   if(de < 0) de = -Math.round(-de * diff.cost);
@@ -1612,12 +1617,12 @@ function applyE(e, tags, kind, isWake){
   S.know = clamp(S.know + dk);
 
   // 知行用行动「前」的值判定（伤害三档与分裂罚共用）：HUD 的知行灯看的就是这个值。
-  // 必须放在 if(e.boss) 外面——不带伤害的推也会吃分裂罚，写在里面会读成 undefined
+  // 必须放在 if(eboss) 外面——不带伤害的推也会吃分裂罚，写在里面会读成 0
   var kb = (typeof before.k === 'number') ? before.k : S.know;
 
   // 伤害
   var dmg = 0;
-  if(e.boss){
+  if(eboss){
     // 基础力度用行动「前」的专注（高投入选项不会先削弱自己）；
     // 心流加成也必须用行动「前」的专注：HUD 的心流灯是按下按钮前就亮的（看的是当前专注），
     // 用行动后的专注会出现「灯亮着、却一点加成都没吃到」——push 自带 −4 专注，正好把 85 擦掉
@@ -1632,7 +1637,7 @@ function applyE(e, tags, kind, isWake){
     ff *= (1 - Math.min(0.30, before.noise * 0.10));
     if(tired) ff *= 0.6;
     if(crashedNow) ff *= 0.5;
-    dmg = Math.round(e.boss * ff * (diff.dmg || 3.2));
+    dmg = Math.round(eboss * ff * (diff.dmg || 3.2));
     // 连击追加伤害按「行动前」的专注判定：push 本身每回合 −4 专注，
     // 用行动后的值会导致连击越多越不可能达标（第 3 连时已掉 8 点），奖励等于不存在
     if(S.combo >= 3 && before.f >= 60) dmg += Math.min(8, S.combo * 2);
