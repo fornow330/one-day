@@ -2275,6 +2275,9 @@ document.addEventListener('keydown', function(ev){
     if(S.phase === 'settle'){ ev.preventDefault(); var c = $('contBtn'); if(c) c.click(); return; }
     if($('screen-result').classList.contains('on')){ ev.preventDefault(); $('againBtn').click(); return; }
     var nx = $('nextStep');
+    // 焦点就在卡片/按钮上时，Enter 必须交给浏览器去点它：否则第 6 步选满三张之后，
+    // 想用 Enter 取消一张卡，会被当成「就这样，开始这一天」直接开局（实测卡没动、局已经开了）
+    if(ae2 && (ae2.tagName === 'BUTTON' || ae2.tagName === 'A')) return;
     if($('screen-setup').classList.contains('on') && nx && !nx.hasAttribute('disabled')){ ev.preventDefault(); nx.click(); }
     return;
   }
