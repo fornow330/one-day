@@ -1052,6 +1052,23 @@ function toast(msg, dur, wrap){
 }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function qById(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return QUESTS[i]; return null; }
+/* 选项顺序不能固定：
+   三张卡的原始排列是有规律的（第一张 57% 是「硬推」，第二、三张各 47% 是「走神」），
+   于是「每回合都点第一张」等于每回合都挑了最狠的那张——200 局实测均分 87、没有一局低于 A；
+   而一直点第二张均分 11.6、全 D。位置本身在替玩家答题，玩家不必读文案。
+   这里按「当天的盐值 + 回合号」做确定性洗牌：同一天同一回合的顺序固定（刷新、续局、重渲染都不变），
+   跨天换一个顺序。数值、文案、判定一概不动，只是不再让位置泄露答案。 */
+function orderOpts(arr, round){
+  var a = arr.slice();
+  if(a.length < 2) return a;
+  var s = (((num(S.salt, 0)) >>> 0) ^ ((round + 1) * 2654435761)) >>> 0;
+  for(var i=a.length-1;i>0;i--){
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    var j = s % (i+1);
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
 /* 杠杆清单必须恰好三张、且都在 QUESTS 里：否则选项一个 tag 都勾不上，
    可清单区和结算仍按 length 显示「0 / N」，条数还对不上——全是误导。
    开局与续局走同一套规则，坏快照不会带进 5 张或 1 张的清单。 */
@@ -1534,6 +1551,9 @@ function startDay(){
   normalizeQuests();
 
   ROUNDS = buildRounds();
+  // 当天选项顺序的盐值：不用 Math.random，免得把后面危机回合的骰子挪一位（危机布局保持不变）；
+  // 同一天里所有回合都用这个盐值，所以刷新、续局、重渲染拿到的顺序完全一致。下次开新的一天换一个。
+  S.salt = Math.floor(Date.now() % 4294967296);
   $('hudBoss').textContent = 'BOSS · ' + ((S.boss && S.boss.name) || '未设定');
   show('screen-day');
   $('screen-day').scrollTop = 0;
@@ -1797,7 +1817,7 @@ function renderRound(){
   }
 
   _noCrashOnce = false;   // 只豁免这一次渲染
-  var view = {time:r.time, tag:r.tag, text:r.text, opts:r.opts, crisis:false, _ri:S.round};
+  var view = {time:r.time, tag:r.tag, text:r.text, opts:orderOpts(r.opts, S.round), crisis:false, _ri:S.round};
   var decided = !!(VIEW && VIEW._ri === S.round);
   if(r.crisis){
     if(decided && VIEW.crisis){          // 同一回合重渲染 / 断点续局：复用那次突发，别换一张、也别摇没了
@@ -1823,7 +1843,7 @@ function renderRound(){
         var c = CRISES[ck];
         view.tag = '突发 · ' + c.tag;
         view.text = c.text;
-        view.opts = c.opts;
+        view.opts = orderOpts(c.opts, S.round);
         view.crisis = true;
       }
     }
@@ -2326,6 +2346,9 @@ else setTimeout(renderHist, 80);
     }
     // 越界或带小数的 wake 都会静默出错：WAKE_OPTS[3.7] 是 undefined，开局不吃账、选项也不显示为已选
     S.wake = (typeof n.wake === 'number' && n.wake >= 0 && n.wake < WAKE_OPTS.length && Math.floor(n.wake) === n.wake) ? n.wake : null;
+    // 当天选项顺序的盐值：不恢复就会按 0 重洗一遍，刷新之后同一回合的三张卡当场换位置
+    // （等于给玩家一次「换一批」的机会，位置本身又成了可挑的东西）
+    S.salt = Math.round(num(n.salt, 0)) >>> 0;
     S.quests = n.quests.slice();   // 先照抄，下面统一归一化（去重/剔无效/补足三张/截断）
     normalizeQuests();
     S.done = (n.done && typeof n.done === 'object') ? n.done : {};
