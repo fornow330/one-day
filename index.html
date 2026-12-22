@@ -679,8 +679,8 @@
       <button class="diff on" data-d="normal" aria-pressed="true" title="每回合专注 −4，精力消耗按原值">
         <span class="dn">日常</span><span class="dd">精力 60 · 专注 −4 · BOSS 155</span>
       </button>
-      <button class="diff" data-d="hard" aria-pressed="false" title="每回合专注 −5，精力消耗 ×1.1，三项开局属性都更低；BOSS 血条 186（比日常厚），但硬核下每一击的伤害系数也更高，所以真正打空反而比日常快">
-        <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 186</span>
+      <button class="diff" data-d="hard" aria-pressed="false" title="每回合专注 −5，精力消耗 ×1.1，三项开局属性都更低；BOSS 血条 215（日常 155 的 1.39 倍），每击也更重，折算下来有效血量约 49、和日常 48 基本持平——硬核的难不在血条，在开局更穷、专注掉得更快">
+        <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 215</span>
       </button>
     </div>
 
@@ -920,7 +920,7 @@ var CRISES = [
 
 var DIFFS = {
   normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:155, decay:4, cost:1.0,  dmg:3.2},
-  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:186, decay:5, cost:1.10, dmg:4.4}
+  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:215, decay:5, cost:1.10, dmg:4.4}
 };
 
 /* 难度按钮上的数字从 DIFFS 生成：以前是三处手抄（HTML 两处按钮 + 常量），
@@ -2271,7 +2271,7 @@ else setTimeout(renderHist, 80);
     S.knowPushes = Math.max(0, Math.round(num(n.knowPushes, 0)));
     // 血量必须是整数：小数会让 HUD 写出「120 / 150.5」这种读不懂的数
     S.bossMax = Math.round(num(n.bossMax, DIFFS[S.diff].bossMax));
-    // 血量上限只可能来自两个难度（155 / 186）：快照里的离谱值会让这一天注定打不完
+    // 血量上限只可能来自两个难度（155 / 215）：快照里的离谱值会让这一天注定打不完
     if(!(S.bossMax >= 100 && S.bossMax <= 400)) S.bossMax = DIFFS[S.diff].bossMax;
     S.bossHP  = Math.round(Math.max(0, Math.min(S.bossMax, num(n.bossHP, S.bossMax))));
     // 一局最多 15 回合，连击不可能超过它；不设上限会让坏快照把 HUD 写成「连击 ×99」
