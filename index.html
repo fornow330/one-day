@@ -1281,6 +1281,9 @@ function renderStep(){
   $('setupFoot').innerHTML = '';
 
   if(st.multi) renderFoot();
+  // 换完这一步，给选项一个短暂的静默窗口：触屏上连点两下，第二下（detail 仍是 1）
+  // 会正好落在下一步的第一张卡上，替玩家把这一步选掉并直接翻过去——他连这一步的卡都没看见
+  _setupLock = performance.now() + 320;
   // 键盘操作的用户：选中后重建了选项，把焦点交回列表，别掉到 body 上
   if(_keyMode){
     var fol = $('opts').querySelector('.opt.sel') || $('opts').querySelector('.opt');
@@ -1734,6 +1737,8 @@ function renderQuests(){
 
 var _keyMode = false;   // 最近一次输入是否来自键盘：决定要不要迁焦点
 var _kbUntil = 0;       // 键盘选选项的静默窗口（只挡连发的重复键，不挡手快的键盘玩家）
+var _setupLock = 0;     // 早上六步换步后的静默窗口：触屏连点的第二下会落在下一步同一位置上
+var _leverTap = null;   // 杠杆卡上一次点中的位置与时间：同一张卡 260ms 内的第二下是连点，不是「取消」
 document.addEventListener('pointerdown', function(){ _keyMode = false; }, true);
 document.addEventListener('keydown', function(){ _keyMode = true; }, true);
 
@@ -2103,11 +2108,17 @@ function pickOpt(ev){
 $('opts').addEventListener('click', function(ev){
   var b = pickOpt(ev); if(!b) return;
   if(ev.detail > 1) return;   // 双击/连击的第二下之后一律忽略，免得误选到下一步的选项
+  // 触屏连点的两下 detail 都是 1：第二步往下就只能靠时间窗口挡（键盘走的是程序化点击，isTrusted 为假，不受影响）
+  if(ev.isTrusted && performance.now() < _setupLock) return;
   var st = STEPS[stepIdx]; if(!st) return;
   var idx = parseInt(b.getAttribute('data-i'), 10);
   if(isNaN(idx) || !st.opts[idx]) return;
   if(st.multi){
     var pos = picked.indexOf(idx);
+    // 同一张卡上的连点第二下（手指抖 / 双击习惯）会把它立刻又取消掉，看着像「点了没反应」
+    var nowT = performance.now();
+    if(ev.isTrusted && _leverTap && _leverTap.i === idx && nowT - _leverTap.t < 260) return;
+    _leverTap = {i: idx, t: nowT};
     if(pos >= 0){ picked.splice(pos,1); b.classList.remove('sel'); }
     else if(picked.length < st.multi){ picked.push(idx); b.classList.add('sel'); }
     else { toast('最多选 ' + st.multi + ' 个'); return; }
