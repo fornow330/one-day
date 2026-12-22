@@ -1739,6 +1739,7 @@ var _keyMode = false;   // 最近一次输入是否来自键盘：决定要不�
 var _kbUntil = 0;       // 键盘选选项的静默窗口（只挡连发的重复键，不挡手快的键盘玩家）
 var _setupLock = 0;     // 早上六步换步后的静默窗口：触屏连点的第二下会落在下一步同一位置上
 var _leverTap = null;   // 杠杆卡上一次点中的位置与时间：同一张卡 260ms 内的第二下是连点，不是「取消」
+var _contTap = null;    // 上一次「继续」被点的位置：换回合后只压掉同一处的余波点击
 document.addEventListener('pointerdown', function(){ _keyMode = false; }, true);
 document.addEventListener('keydown', function(){ _keyMode = true; }, true);
 
@@ -2144,6 +2145,8 @@ $('resZone').addEventListener('click', function(ev){
   // 他连刚打掉多少血都没看见就进了下一回合。detail>1 就是同一点上的第二下，直接丢掉
   if(ev.detail > 1) return;
   if(S.phase !== 'settle') return;         // 连点保护：不许跳回合
+  // 记下这一下的落点：换回合后若同一处再来一下，那是手指的余波，不是要选下一回合
+  if(ev.isTrusted && (ev.clientX || ev.clientY)) _contTap = {x: ev.clientX || 0, y: ev.clientY || 0, t: performance.now()};
   S.phase = 'move';
   S.round++;
   if(S.round >= ROUNDS.length){ finish(); }
@@ -2154,7 +2157,12 @@ $('dayOpts').addEventListener('click', function(ev){
   var b = pickOpt(ev); if(!b) return;
   if($('dayOpts').classList.contains('collapsed')) return;
   if(ev.detail > 1) return;   // 同一位置的连击第二下：不给它替玩家做决定
-  if(ev.isTrusted && performance.now() < (S.lockUntil || 0)) return;   // 刚换回合，忽略手指的余波点击（键盘走的点击不该被这条挡）
+  // 刚换回合只压掉「同一处」的余波点击：460ms 一刀切会把快手玩家接着点选项的正常操作一起吃掉，
+  // 手快的人连点两三个回合后会觉得「点了没反应」。按落点判断，别按时间一刀切
+  if(ev.isTrusted && performance.now() < (S.lockUntil || 0) && _contTap){
+    var _dx = (ev.clientX || 0) - _contTap.x, _dy = (ev.clientY || 0) - _contTap.y;
+    if(_dx * _dx + _dy * _dy < 8100) return;   // 90px 以内 = 刚才那根手指还停在同一处
+  }
   var idx = parseInt(b.getAttribute('data-i'), 10);
   if(!VIEW || !VIEW.opts || !VIEW.opts[idx]) return;
   choose(VIEW.opts[idx]);
