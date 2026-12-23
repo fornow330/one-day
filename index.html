@@ -1254,7 +1254,7 @@ var STEPS = [
     opts: BOSSES.map(function(x){ return {lb:x.name, ds:'今天要做的，就是把它一点点打掉'}; }),
     pick:function(i){ S.boss = BOSSES[i]; } },
   { title:'今天的三个杠杆，选三个',
-    hint:'选多了等于没选。三个，是今天真正会做的量。',
+    hint:'选多了等于没选。三个，是今天真正会做的量。键盘：前九张按 1–9，第十张起按 A–H。',
     multi:3,
     opts: QUESTS.map(function(x){ return {lb:x.t, ds:''}; }),
     pick:function(list){ S.quests = list; } }
@@ -1287,6 +1287,10 @@ function ensureDots(){
   for(var i=0;i<n;i++){ var d = document.createElement('i'); box.appendChild(d); _dots.push(d); }
   return _dots;
 }
+/* 卡面上的编号就是键盘上要按的键：前九张 1–9，第十张起 A–H。
+   以前这里恒写两位序号（01…17），可 17 张杠杆卡里后 8 张的键其实是 A–H——
+   卡面写着「10」，玩家去按「1」，选中的是第 1 张。 */
+function keyLabel(j){ return j < 9 ? String(j+1) : 'ABCDEFGH'.charAt(j-9); }
 function renderStep(){
   if(!(stepIdx >= 0 && stepIdx < STEPS.length)) stepIdx = 0;   // 越界兜底
   var st = STEPS[stepIdx];
@@ -1305,7 +1309,7 @@ function renderStep(){
     var o = st.opts[j];
     var on = picked.indexOf(j) >= 0;
     html += '<button class="opt' + (on ? ' sel' : '') + '" data-i="'+j+'" aria-pressed="' + (on ? 'true' : 'false') + '" aria-keyshortcuts="' + (j < 9 ? String(j+1) : 'ABCDEFGH'.charAt(j-9)) + '"><div class="row">'
-         +  '<span class="num">'+('0'+(j+1)).slice(-2)+'</span>'
+         +  '<span class="num">'+keyLabel(j)+'</span>'
          +  '<span class="body"><span class="lb">'+esc(o.lb)+'</span>'
          +  (o.ds ? '<span class="ds">'+esc(o.ds)+'</span>' : '')
          +  '</span></div>' + (st.multi ? ('<span class="tick">' + (on ? '✓' : '') + '</span>') : '') + '</button>';
