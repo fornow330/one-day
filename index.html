@@ -735,7 +735,8 @@
         <div class="top"><span class="n">知行合一</span><span class="v" id="vKnow">44%</span></div>
         <span class="track"><span class="fill know" id="bKnow" style="transform:scaleX(0.44)"></span></span>
       </div>
-      <div class="bossbar" id="pbBoss" role="progressbar" aria-label="BOSS 剩余血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+      <div class="bossbar" id="pbBoss" role="progressbar" aria-label="BOSS 剩余血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"
+           title="打空就是通关。三张杠杆全中而还剩血：结算时再打掉上限的 8%；只剩最后一格（≤10%）且知行 ≥70 则直接清零。每一步的伤害看专注（越满越狠）、知行三档（≥78 ×1.18 / ≤32 ×0.78）、杂念（每层 −10%），精力 ≤15 时 ×0.6">
         <div class="top"><span class="name" id="hudBoss">BOSS</span><span class="hp" id="hudHP">100 / 100</span></div>
         <span class="track"><span class="fill boss" id="bBoss" style="transform:scaleX(1.0)"></span></span>
       </div>
@@ -1475,8 +1476,11 @@ function buildRounds(){
     { time:'17:20', tag:'晚上的约', crisis:true,
       text:'今天还剩四段时间。有人约你晚上出去。',
       opts:[
-        {lb:'推掉，把 BOSS 的最后一段打完', kind:'push', e:{energy:-16,boss:16,faith:4}, tags:['first'],
-         res:'你关掉对话框。六点刚过，你把那段收尾了。'},
+        // 这张卡在 17:20，通常只打掉 16 点（BOSS 155/215）。原来写「最后一段 / 收尾」，
+        // 等于替玩家宣布一个多数局里不成立的结果，结算的「最佳一步」还会把它原样搬出来，
+        // 和 BOSS 进度 24% 摆在一起自相矛盾。文案不预设打到哪，只说这一段有没有被打断
+        {lb:'推掉，把这一段完整地留给它', kind:'push', e:{energy:-16,boss:16,faith:4}, tags:['first'],
+         res:'你关掉对话框。这一段没被打断，你把它往前推了一截。'},
         {lb:'去。见人，聊点真的', kind:'social', e:{energy:6,faith:8}, tags:['msg'],
          res:'饭桌上的一句话，可能值你三个月的摸索。'},
         {lb:'不去，也不干活，躺着', kind:'drift', e:{energy:4,faith:-6}, tags:[],
