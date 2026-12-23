@@ -713,7 +713,11 @@
           <div class="top"><span class="n">精力</span><span class="v" id="vEnergy">60</span></div>
           <span class="track"><span class="fill energy" id="bEnergy" style="transform:scaleX(0.6)"></span></span>
         </div>
-        <div class="bar" id="pbFocus" role="progressbar" aria-label="专注" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+        <!-- 专注有两条规则一直没写：每回合自然衰减（日常 −4 / 硬核 −5），以及休息/陪伴类的「专注 +」翻倍。
+             实测同一张「专注 +6」：休息与陪伴都是 +12，硬推是 +2（自带 −4），醒来那一步仍是 +6（不翻倍）。
+             玩家只能从 chip 倒推，选择时无从判断，所以把这两条写进这一条的提示里 -->
+        <div class="bar" id="pbFocus" role="progressbar" aria-label="专注" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
+             title="从第 2 个回合起每回合自然漏 4 点（硬核 5 点）；休息与陪伴类选项里的「专注 +」翻倍（醒来的第一分钟不翻倍）；硬推自带 −4 专注">
           <div class="top"><span class="n">专注</span><span class="v" id="vFocus">50</span></div>
           <span class="track"><span class="fill focus" id="bFocus" style="transform:scaleX(0.5)"></span></span>
         </div>
@@ -738,7 +742,7 @@
         <span class="buff combo" id="buffCombo" title="这一步硬推、连击到 ×3 以上，且专注 ≥60：这一下额外 +6 到 +8 伤害（连击×2，封顶 8）">连击 ×2</span>
         <span class="buff tired" id="buffTired" title="精力 ≤15：伤害 ×0.6，选项里的信念收益减半（杠杆奖励照常给）">透支</span>
         <span class="buff crash" id="buffCrash" title="宕机余波：接下来这一次选择的专注、信念、知行与伤害减半；精力结算与杠杆奖励照常">宕机 · 减半</span>
-        <span class="buff noise" id="buffNoise" title="每层杂念让伤害 −10%，最多 −30%；休息可以清一层">杂念 ×1</span>
+        <span class="buff noise" id="buffNoise" title="每层杂念让伤害 −10%，最多 −30%；休息或陪伴会清掉一层（走神会加一层）">杂念 ×1</span>
         <span class="buff union" id="buffUnion" title="知行 ≥78：伤害 ×1.18">知行合一</span>
         <span class="buff split" id="buffSplit" title="知行 ≤32：伤害 ×0.78，硬推时还会掉信念">知行分裂</span>
         <span class="buff clear" id="buffClear">已通关</span>
