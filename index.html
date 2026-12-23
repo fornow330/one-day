@@ -679,7 +679,7 @@
       <button class="diff on" data-d="normal" aria-pressed="true" title="每回合专注 −4，精力消耗按原值">
         <span class="dn">日常</span><span class="dd">精力 60 · 专注 −4 · BOSS 155</span>
       </button>
-      <button class="diff" data-d="hard" aria-pressed="false" title="每回合专注 −5，精力消耗 ×1.1，三项开局属性都更低；BOSS 血条 215（日常 155 的 1.39 倍），每击也更重，折算下来有效血量约 49、和日常 48 基本持平——硬核的难不在血条，在开局更穷、专注掉得更快">
+      <button class="diff" data-d="hard" aria-pressed="false" title="每回合专注 −5，精力消耗 ×1.1，开局四项全更低（精力 55、专注 46、信念 33、知行 38，日常对应 60 / 50 / 35 / 44）；BOSS 血条 215（日常 155 的 1.39 倍），每击也更重，折算下来有效血量约 49、和日常 48 基本持平——硬核的难不在血条，在开局更穷、专注掉得更快">
         <span class="dn">硬核</span><span class="dd">精力 55 · 专注 −5 · BOSS 215</span>
       </button>
     </div>
@@ -2184,7 +2184,10 @@ $('dayOpts').addEventListener('click', function(ev){
   if(ev.detail > 1) return;   // 同一位置的连击第二下：不给它替玩家做决定
   // 刚换回合只压掉「同一处」的余波点击：460ms 一刀切会把快手玩家接着点选项的正常操作一起吃掉，
   // 手快的人连点两三个回合后会觉得「点了没反应」。按落点判断，别按时间一刀切
-  if(ev.isTrusted && performance.now() < (S.lockUntil || 0) && _contTap){
+  // 余波窗口只认「同一处 + 220ms 内」：真正的手抖/双击都在 220ms 以内，
+  // 而 460ms 太长——「继续」下方两张卡离它只有 8~89px（320×480 上第三张只隔 24px），
+  // 半秒内点它们全被吞掉，就是那句「点了没反应」。时间从「继续那一下」开始算，不再看固定锁
+  if(ev.isTrusted && _contTap && (performance.now() - _contTap.t) < 220){
     var _dx = (ev.clientX || 0) - _contTap.x, _dy = (ev.clientY || 0) - _contTap.y;
     if(_dx * _dx + _dy * _dy < 8100) return;   // 90px 以内 = 刚才那根手指还停在同一处
   }
