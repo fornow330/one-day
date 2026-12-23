@@ -1907,9 +1907,12 @@ function choose(opt){
   if(r.tagged.length) d += '<span class="chip tag">杠杆 ×' + r.tagged.length + ' ' + esc(r.tagged[0]) + (r.tagged.length>1 ? ' 等' : '') + '</span>';
   if(r.crashedNow) d += '<span class="chip dn">宕机余波</span>';
 
+  // 血条早就空了还照着文案「打掉一格」：这一下其实一点血也没掉，只在结算前面那句
+  // 「血条只蹭掉一点皮」里替玩家记账。打空之后带伤害的结果都得说清这件事
+  var deadNote = (r.before.hp <= 0 && oe.boss) ? '（BOSS 已空血，这一下不再掉血。）' : '';
   zone.innerHTML = (d ? '<div class="delta">'+d+'</div>' : '')
     + '<p class="picked">你选了 · ' + esc(opt.lb || '这一步') + '</p>'
-    + '<p class="res">' + esc(opt.res || '') + '</p>'
+    + '<p class="res">' + esc(opt.res || '') + esc(deadNote) + '</p>'
     + '<button class="btn" id="contBtn">' + (S.round >= ROUNDS.length-1 ? '结束这一天' : '继续') + '</button>';
 
   // 「看完再说明天开始」和走神一样是让步：这个游戏整局都在讲知行分裂，
@@ -1927,6 +1930,12 @@ function choose(opt){
 
   if(_keyMode){ try{ $('contBtn').focus({preventScroll:true}); }catch(e){} }
   if(S.crashNext) toast(S.round >= ROUNDS.length - 1 ? '宕机：最后一点力气也用完了' : '宕机：接下来这一次选择的收益与伤害减半');
+  // 打空 BOSS 是整局最重要的一下，却只有血条变 0 和「已通关」灯，没有一句话
+  else if(r.before.hp > 0 && S.bossHP <= 0){
+    var leftR = ROUNDS.length - 1 - S.round;
+    toast('「' + ((S.boss && S.boss.name) || 'BOSS') + '」打空了'
+      + (leftR > 0 ? ' · 还剩 ' + leftR + ' 个回合，只记精力、信念与杠杆' : ' · 今天到此为止'), 3000, true);
+  }
   else if(r.tagged.length) toast('杠杆完成 · ' + r.tagged[0] + (r.tagged.length>1 ? ' 等' : ''));
   // 硬撑不算「做到」：专注不够或精力见底时硬推，知行是反着掉的。不说一句，玩家只会觉得知行坏了
   else if(oKind === 'push' && dK <= -4) toast('这一下不算「做到」：专注低于 40 或精力 ≤12 时硬撑，知行反着掉（' + sgn(dK) + '）', 3000, true);
