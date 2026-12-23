@@ -754,8 +754,11 @@
     <div class="opts" id="dayOpts" role="group" aria-label="今天的选择" tabindex="-1"></div>
     <div id="resZone" aria-live="polite"></div>
 
+    <!-- 「杠杆奖励」这个词在「透支」「宕机」两条提示里都被引用，却从来没定义过：玩家不知道勾掉一张值多少，
+         也不知道三张全中之后结算里那一下额外掉血是怎么来的（实测：每张 信念 +5、直接 5 点伤害，收尾人 9 点；
+         三张全中而 BOSS 还剩血，结算再打掉上限的 8%；只剩最后一格且知行 ≥70 直接清零） -->
     <div class="quests">
-      <div class="qh">今日杠杆 · 0 / 3</div>
+      <div class="qh" title="勾掉一张杠杆：信念 +5，并直接扣 5 点血（这一下不吃专注、杂念、宕机的加减；「收尾人」身份 +9）。三张全中而 BOSS 还剩血：结算时再打掉血上限的 8%；若只剩最后一格（≤10%）且知行 ≥70，直接清零。">今日杠杆 · 0 / 3</div>
       <ul id="questList"></ul>
     </div>
   </section>
