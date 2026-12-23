@@ -61,6 +61,9 @@
     background:rgba(10,9,8,.7);color:var(--dim);font-size:13px;line-height:1;cursor:pointer;
     display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);
   }
+  /* 34px 的圆在手机上低于可点按的舒适区（44px）：给它一块看不见的扩边，
+     视觉一点不变，手指能点中的范围变成 44×44。::after 参与命中测试，透明也照样能点 */
+  .mute::after{content:'';position:absolute;inset:-5px;border-radius:50%}
   .mute span{line-height:1}
   .screen{display:none}
   .screen.on{
@@ -954,7 +957,7 @@ var S = {
   identity:null, goal:null, anti:null, boss:null, wake:null,
   quests:[], done:{}, round:0, sound:true, phase:'idle',
   best:null, worst:null,
-  settled:null, resultSaved:false, lastDayNo:0, lockUntil:0, usedCrisis:[], crisisMap:{}
+  settled:null, resultSaved:false, lastDayNo:0, usedCrisis:[], crisisMap:{}
 };
 
 /* ================= 音效 ================= */
@@ -1885,7 +1888,6 @@ function renderRound(){
   }
   if(dl.className !== 'opts') dl.className = 'opts';
   if(dl.style.pointerEvents) dl.style.pointerEvents = '';
-  S.lockUntil = performance.now() + 460;   // 回合刚变：横屏时「继续」正压在选项上，手快双击会白白替玩家选一回合
   _kbUntil = performance.now() + 80;       // 键盘另算：460ms 对按键来说太长了，会把键盘玩家手快的那一下吃掉
   renderHUD(); renderQuests();
   if(_keyMode){ try{ dl.focus({preventScroll:true}); }catch(e){} }
@@ -2427,7 +2429,7 @@ else setTimeout(renderHist, 80);
         S.crisisMap[mRound] = mVal;
       }
     }
-    S.settled = null; S.resultSaved = false; S.phase = 'pick'; S.lockUntil = 0;
+    S.settled = null; S.resultSaved = false; S.phase = 'pick';
     // 下面这一次 renderRound 是重画「已经漏过的这一回合」：不许再扣一次专注
     _noDecayOnce = true;
     ROUNDS = buildRounds();
@@ -2455,13 +2457,18 @@ else setTimeout(renderHist, 80);
       if(dd){ dd.classList.add('collapsed'); dd.style.pointerEvents = 'none'; }
       // 上面那句 renderRound() 会顺手存一份「回合开头（pick）」的快照，把刚读到的
       // settle 快照覆盖掉：不在这里补存一次，连刷两下就会退回重选，「后悔药」又回来了
-      S.lockUntil = 0;
       saveResume();
     }
     toast(resumeSettle
       ? '回到刚才那一步 · 第 ' + (S.round + 1) + ' / ' + ROUNDS.length + ' 回合'
       : '接着上一局 · 第 ' + (S.round + 1) + ' / ' + ROUNDS.length + ' 回合', 2600, true);
-  }catch(e){ clearResume(); }
+  }catch(e){
+    // 快照能让校验过、却让渲染抛错时，原来只清掉存档就收手：此时 show('screen-day') 可能已经执行，
+    // 玩家会停在一个没有选项、没有「继续」的空白白天页面，只能自己刷新。一并退回开场页并说一声
+    clearResume();
+    try{ show('screen-intro'); }catch(e2){}
+    try{ toast('上一局没能接上，重新开始这一天吧', 3000, true); }catch(e3){}
+  }
 })();
 </script>
 </body>
