@@ -1765,6 +1765,7 @@ var _kbUntil = 0;       // 键盘选选项的静默窗口（只挡连发的重�
 var _setupLock = 0;     // 早上六步换步后的静默窗口：触屏连点的第二下会落在下一步同一位置上
 var _leverTap = null;   // 杠杆卡上一次点中的位置与时间：同一张卡 260ms 内的第二下是连点，不是「取消」
 var _contTap = null;    // 上一次「继续」被点的位置：换回合后只压掉同一处的余波点击
+var _setupKey = null;   // 早上六步里键盘上一次按的键与时间：单选的步上连按同一个键会一步跳两屏
 document.addEventListener('pointerdown', function(){ _keyMode = false; }, true);
 document.addEventListener('keydown', function(){ _keyMode = true; }, true);
 
@@ -2307,6 +2308,12 @@ document.addEventListener('keydown', function(ev){
     return;
   }
   if($('screen-setup').classList.contains('on')){
+    // 键盘走的是合成 click：_setupLock 只挡真实点击（ev.isTrusted），单选的步上连按同一个键
+    // 会一步跳两屏，跳过的那一屏（比如身份、目标）被默认值顶掉，玩家自己也不知道换成了谁。
+    // 同一个键 320ms 内的第二下按连发吞掉；第 6 步是多选，1/2/3 连着按是正常操作，不挡。
+    var stS = STEPS[stepIdx];
+    if(stS && !stS.multi && _setupKey && _setupKey.k === k && performance.now() - _setupKey.t < 320) return;
+    _setupKey = { k: k, t: performance.now() };
     var sb = $('opts').querySelectorAll('.opt')[i];
     if(sb) sb.click();
   }
