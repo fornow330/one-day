@@ -667,7 +667,7 @@
     <div class="rule"></div>
 
     <p class="brief">这不是打卡工具，是一场 <b>十分钟的游戏</b>。先定醒来的第一件事、你是谁、你怕什么、一年后怎么算赢、你要打赢什么，再挑三个杠杆，然后一回合过完这一天。</p>
-    <p class="brief">精力会耗光，专注每回合都在漏，走神会累积杂念，还会随时被突发事打断。<b>蛮干也能撑到晚上，只是到晚上，你会先把自己耗空。</b><br>还有一条「知行合一」：只学不做会掉，做了它会涨——它决定你今天打得动多少。<br><span class="tapnote">手机上不是悬停：点一下精力条、专注条、知行条、任一个灯，或者「今日杠杆」那一行，规则会显示在屏幕下方。</span></p>
+    <p class="brief">精力会耗光，专注每回合都在漏，走神会累积杂念，还会随时被突发事打断。<b>蛮干也能撑到晚上，只是到晚上，你会先把自己耗空。</b><br>还有一条「知行合一」：只学不做会掉，做了它会涨——它决定你今天打得动多少。<br><span class="tapnote">手机上不是悬停：点一下精力条、专注条、信念条、知行条、任一个灯，或者「今日杠杆」那一行，规则会显示在屏幕下方。</span></p>
 
     <div class="flow">
       <div><span class="k">01—06</span><span class="v">早上：六个选择</span></div>
@@ -714,7 +714,10 @@
         <span class="rnd" id="hudRound">回合 1 / 15</span>
       </div>
       <div class="bars">
-        <div class="bar" id="pbEnergy" role="progressbar" aria-label="精力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60">
+        <!-- 开场那段「点一下精力条……」把精力条当成可点的，可它和信念条都没有 title：
+             点上去什么都不发生，而这两条恰好是四条资源里唯一一句说明都没有的 -->
+        <div class="bar" id="pbEnergy" role="progressbar" aria-label="精力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"
+             title="每一步都在花精力（硬核把消耗 ×1.1，只放大花掉的部分；「修行者」再省 15%）。精力 ≤15：这一击伤害 ×0.6，选项里的信念收益减半。掉到 0 就宕机：当场信念 −10，下一回合开头精力回 20、信念再 −6、杂念 +1，且接下来这一次选择的专注/信念/知行/伤害减半">
           <div class="top"><span class="n">精力</span><span class="v" id="vEnergy">60</span></div>
           <span class="track"><span class="fill energy" id="bEnergy" style="transform:scaleX(0.6)"></span></span>
         </div>
@@ -726,7 +729,8 @@
           <div class="top"><span class="n">专注</span><span class="v" id="vFocus">50</span></div>
           <span class="track"><span class="fill focus" id="bFocus" style="transform:scaleX(0.5)"></span></span>
         </div>
-        <div class="bar" id="pbFaith" role="progressbar" aria-label="信念" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35">
+        <div class="bar" id="pbFaith" role="progressbar" aria-label="信念" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35"
+             title="结算里占总分 16%。涨：勾掉一张杠杆 +5，多数选项也会给（精力 ≤15 时收益减半）。掉：走神、知行 ≤32 时的硬推（−2）、宕机（当场 −10，下一回合再 −6）。收工时 ≤10 而 BOSS 没打空，这一天只能是 D">
           <div class="top"><span class="n">信念</span><span class="v" id="vFaith">35</span></div>
           <span class="track"><span class="fill faith" id="bFaith" style="transform:scaleX(0.35)"></span></span>
         </div>
