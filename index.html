@@ -80,6 +80,8 @@
   .rule{height:1px;background:linear-gradient(90deg,var(--amber),rgba(232,176,75,0));margin:var(--gap-m) 0}
   .brief{font-size:clamp(12.5px,3.5vw,13.8px);color:#cfc6b8;margin:0 0 6px;line-height:1.65}
   .brief b{color:var(--text);font-weight:500;border-bottom:1px solid var(--line)}
+  /* 触屏上没有悬停：这句话必须存在，否则 title 里的规则在手机上等于没写 */
+  .tapnote{color:#8f887c;font-size:.92em}
   .flow{display:flex;gap:7px;margin:var(--gap-m) 0}
   .flow div{flex:1 1 0;min-width:0;border:1px solid var(--line-soft);border-radius:11px;padding:8px 9px;background:rgba(255,255,255,.02)}
   .flow span.k{display:block;font-family:var(--mono);font-size:9px;color:var(--amber);letter-spacing:.1em;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -662,7 +664,7 @@
     <div class="rule"></div>
 
     <p class="brief">这不是打卡工具，是一场 <b>十分钟的游戏</b>。先定醒来的第一件事、你是谁、你怕什么、一年后怎么算赢、你要打赢什么，再挑三个杠杆，然后一回合过完这一天。</p>
-    <p class="brief">精力会耗光，专注每回合都在漏，走神会累积杂念，还会随时被突发事打断。<b>蛮干也能撑到晚上，只是到晚上，你会先把自己耗空。</b><br>还有一条「知行合一」：只学不做会掉，做了它会涨——它决定你今天打得动多少。</p>
+    <p class="brief">精力会耗光，专注每回合都在漏，走神会累积杂念，还会随时被突发事打断。<b>蛮干也能撑到晚上，只是到晚上，你会先把自己耗空。</b><br>还有一条「知行合一」：只学不做会掉，做了它会涨——它决定你今天打得动多少。<br><span class="tapnote">手机上不是悬停：点一下精力条、专注条、知行条、任一个灯，或者「今日杠杆」那一行，规则会显示在屏幕下方。</span></p>
 
     <div class="flow">
       <div><span class="k">01—06</span><span class="v">早上：六个选择</span></div>
@@ -2193,6 +2195,18 @@ $('resZone').addEventListener('click', function(ev){
   S.round++;
   if(S.round >= ROUNDS.length){ finish(); }
   else { renderRound(); }
+});
+
+/* HUD 上的规则全写在 title 里，触屏没有 hover，手机上永远读不到——而这游戏主要在手机上玩。
+   点一下条/灯/「今日杠杆」那一行，就把同一段说明用 toast 说一遍（toast 是 pointer-events:none，
+   不会挡住下面的选项，3.6 秒自己消失） */
+$('screen-day').addEventListener('click', function(ev){
+  var t = ev.target;
+  var el = (t && t.closest) ? t.closest('[title]') : null;
+  if(!el) return;
+  if(el.closest('#dayOpts') || el.closest('#resZone')) return;   // 选项与结果区不抢
+  var tip = el.getAttribute('title');
+  if(tip) toast(tip, 3600, true);
 });
 
 $('dayOpts').addEventListener('click', function(ev){
