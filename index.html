@@ -1132,6 +1132,26 @@ function slotText(id){
   if(!ts.length) return '';
   return ts.length === 1 ? ('只在 ' + ts[0] + ' 一次') : (ts.length + ' 次机会');
 }
+/* 突发会把 11:30 / 14:00 / 17:20 这三个回合整张换掉，连杠杆标签一起换掉。
+   「说清我在做什么」(msg) 与「先做最难的那一件」(first) 的第三次机会正好落在 17:20：
+   前面两次都错过了的话，这一次再被突发占掉，这一局就再也凑不满三张——
+   结算那 8% 收尾伤害和「临门一脚」一起落空，而卡面上写的是「3 次机会」，
+   玩家没法知道第三次已经没了。规则：突发不许吃掉「你选的、还没勾掉的杠杆」今天的最后一次机会。
+   判据只看 base 时段，并且往后递推——后面那一段本身也可能是危机回合，
+   到那里会被同一条规则再挡一次，归纳下来「选好的三张今天一定有位置」成立。 */
+function crisisBlocked(round){
+  var q = S.quests || [], slots = questSlots().slots, done = S.done || {};
+  for(var i=0;i<q.length;i++){
+    var id = q[i];
+    if(done[id]) continue;                     // 已经勾掉了，不怕占
+    var sl = slots[id] || [];
+    if(sl.indexOf(round) < 0) continue;        // 这一回合本来就没有它
+    var later = 0, j;
+    for(j=0;j<sl.length;j++) if(sl[j] > round) later++;
+    if(!later) return true;                    // 这是最后一次机会，别动
+  }
+  return false;
+}
 /* 这两张为什么不能一起选：返回给玩家的一句话；没有冲突返回 '' */
 function clashMsg(id, others){
   var cl = questClash();
@@ -1338,7 +1358,7 @@ var STEPS = [
     opts: BOSSES.map(function(x){ return {lb:x.name, ds:'今天要做的，就是把它一点点打掉'}; }),
     pick:function(i){ S.boss = BOSSES[i]; } },
   { title:'今天的三个杠杆，选三个',
-    hint:'选多了等于没选。三个，是今天真正会做的量。卡上写着它今天有几次机会——「只在 … 一次」的，错过那个时段就再也做不掉。键盘：前九张按 1–9，第十张起按 A–H。',
+    hint:'选多了等于没选。三个，是今天真正会做的量。卡上写着它今天有几次机会——「只在 … 一次」的，错过那个时段就再也做不掉；反过来，选好的三张今天一定有位置，突发不会把它们挤掉。键盘：前九张按 1–9，第十张起按 A–H。',
     multi:3,
     opts: QUESTS.map(function(x){ return {lb:x.t, ds:''}; }),
     pick:function(list){ S.quests = list; } }
@@ -1942,7 +1962,7 @@ function renderRound(){
       if(!S.usedCrisis) S.usedCrisis = [];
       var ck = S.crisisMap[S.round];
       if(typeof ck !== 'number'){
-        if(Math.random() < 0.55){
+        if(!crisisBlocked(S.round) && Math.random() < 0.55){
           var pool = [];
           for(var ci=0;ci<CRISES.length;ci++) if(S.usedCrisis.indexOf(ci) < 0) pool.push(ci);
           if(!pool.length){ S.usedCrisis = []; for(var cj=0;cj<CRISES.length;cj++) pool.push(cj); }
