@@ -743,7 +743,7 @@
         <span class="track"><span class="fill know" id="bKnow" style="transform:scaleX(0.44)"></span></span>
       </div>
       <div class="bossbar" id="pbBoss" role="progressbar" aria-label="BOSS 剩余血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"
-           title="打空就是通关。三张杠杆全中而还剩血：结算时再打掉上限的 8%；只剩最后一格（≤10%）且知行 ≥70 则直接清零。每一步的伤害看专注（越满越狠）、知行三档（≥78 ×1.18 / ≤32 ×0.78）、杂念（每层 −10%），精力 ≤15 时 ×0.6">
+           title="打空就是通关。结算时还有两笔，都要三张杠杆全中：先打掉血上限的 8%；若这时只剩最后一格（≤10%）且知行 ≥70，直接清零。评级 S+ 在打空之外还要求信念 >10、收工时精力 ≥28。每一步的伤害看专注（越满越狠）、知行三档（≥78 ×1.18 / ≤32 ×0.78）、杂念（每层 −10%），精力 ≤15 时 ×0.6">
         <div class="top"><span class="name" id="hudBoss">BOSS</span><span class="hp" id="hudHP">100 / 100</span></div>
         <span class="track"><span class="fill boss" id="bBoss" style="transform:scaleX(1.0)"></span></span>
       </div>
@@ -768,7 +768,7 @@
          也不知道三张全中之后结算里那一下额外掉血是怎么来的（实测：每张 信念 +5、直接 5 点伤害，收尾人 9 点；
          三张全中而 BOSS 还剩血，结算再打掉上限的 8%；只剩最后一格且知行 ≥70 直接清零） -->
     <div class="quests">
-      <div class="qh" title="勾掉一张杠杆：信念 +5，并直接扣 5 点血（这一下不吃专注、杂念、宕机的加减；「收尾人」身份 +9）。三张全中而 BOSS 还剩血：结算时再打掉血上限的 8%；若只剩最后一格（≤10%）且知行 ≥70，直接清零。">今日杠杆 · 0 / 3</div>
+      <div class="qh" title="勾掉一张杠杆：信念 +5，并直接扣 5 点血（这一下不吃专注、杂念、宕机的加减；「收尾人」身份 +9）。三张全中而 BOSS 还剩血：结算时再打掉血上限的 8%；若这时只剩最后一格（≤10%）且知行 ≥70，直接清零——两笔都要三张全中。另外，21:30 的「写复盘 / 摆好明天」与 15:00 的「深度投入 / 清空桌面」，每对只能选一张。">今日杠杆 · 0 / 3</div>
       <ul id="questList"></ul>
     </div>
   </section>
@@ -2072,7 +2072,10 @@ function computeResult(){
   if(allQuest && S.bossHP > 0){ questDmg = Math.min(S.bossHP, Math.round(maxHP * 0.08)); S.bossHP -= questDmg; }
   // 临门一脚：剩最后一格 + 三个杠杆全中 + 知行一致，才收得掉
   var finalBlow = false;
-  if(S.bossHP > 0 && S.bossHP <= Math.round(maxHP * 0.10) && allQuest && S.know >= 70){
+  // 阈值取 floor：Math.round(155*0.1)=16，等于允许 16/155（10.3%）也算「只剩最后一格」，
+  // 而界面上写的是 ≤10%。8% 那笔不用改：round(155*.08)=12、round(215*.08)=17 都仍在 8% 以内
+  var lastCell = Math.floor(maxHP * 0.10);
+  if(S.bossHP > 0 && S.bossHP <= lastCell && allQuest && S.know >= 70){
     S.bossHP = 0; finalBlow = true;
   }
   var progress = Math.round((maxHP - S.bossHP) / maxHP * 100);
@@ -2354,7 +2357,7 @@ $('resetBtn').addEventListener('click', function(){
   show('screen-intro');   // 回开场页：难度只在这里能改，别让玩家开局后锁死
 });
 
-/* 键盘：白天 A/B/C 或 1/2/3；早上数字 1-9 与字母 A-Q */
+/* 键盘：白天 A/B/C 或 1/2/3；早上前九张数字 1-9，第十张起字母 A-H（卡面上的编号就是键） */
 document.addEventListener('keydown', function(ev){
   if(ev.isComposing || ev.keyCode === 229) return;   // 输入法上屏中的 Enter/空格不算操作
   // 按住不放的自动重复（约 30ms 一次）在早上会一路替玩家把六步全选掉、在日间会连推好几回合：
