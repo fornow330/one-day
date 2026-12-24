@@ -1106,6 +1106,32 @@ function questClash(){
   _clashCache = out;
   return out;
 }
+/* 每张杠杆今天能被勾掉几次、在哪个时段：选三张的时候，玩家现在完全看不到这件事——
+   17 张里有 8 张只有一次机会（12:20 的 walk/body、21:30 的 write/prep、15:00 的 deep/tidy …），
+   错过那一回合就再也做不掉，可卡面和提示都没写。这里算出来写到卡上（只有一次的直接写成警告）。 */
+var _slotView = null;
+function questSlotView(){
+  if(_slotView) return _slotView;
+  var rs = buildRounds(), m = {}, i, j, k;
+  for(i=0;i<rs.length;i++){
+    var os = rs[i].opts || [];
+    for(j=0;j<os.length;j++){
+      var tg = os[j].tags || [];
+      for(k=0;k<tg.length;k++){
+        var id = tg[k];
+        if(!m[id]) m[id] = [];
+        if(m[id].indexOf(rs[i].time) < 0) m[id].push(rs[i].time);
+      }
+    }
+  }
+  _slotView = m;
+  return m;
+}
+function slotText(id){
+  var m = questSlotView(), ts = m[id] || [];
+  if(!ts.length) return '';
+  return ts.length === 1 ? ('只在 ' + ts[0] + ' 一次') : (ts.length + ' 次机会');
+}
 /* 这两张为什么不能一起选：返回给玩家的一句话；没有冲突返回 '' */
 function clashMsg(id, others){
   var cl = questClash();
@@ -1312,7 +1338,7 @@ var STEPS = [
     opts: BOSSES.map(function(x){ return {lb:x.name, ds:'今天要做的，就是把它一点点打掉'}; }),
     pick:function(i){ S.boss = BOSSES[i]; } },
   { title:'今天的三个杠杆，选三个',
-    hint:'选多了等于没选。三个，是今天真正会做的量。键盘：前九张按 1–9，第十张起按 A–H。',
+    hint:'选多了等于没选。三个，是今天真正会做的量。卡上写着它今天有几次机会——「只在 … 一次」的，错过那个时段就再也做不掉。键盘：前九张按 1–9，第十张起按 A–H。',
     multi:3,
     opts: QUESTS.map(function(x){ return {lb:x.t, ds:''}; }),
     pick:function(list){ S.quests = list; } }
@@ -1362,14 +1388,17 @@ function renderStep(){
   $('qHint').textContent = st.hint;
 
   picked = (stepIdx === STEPS.length - 1) ? leverSel.slice() : currentPick(st);
+  var slotOn = !!st.multi;   // 只有「选三个杠杆」那一步需要看次数
   var html = '';
   for(var j=0;j<st.opts.length;j++){
     var o = st.opts[j];
     var on = picked.indexOf(j) >= 0;
+    var dsTxt = o.ds;
+    if(slotOn && QUESTS[j]) dsTxt = slotText(QUESTS[j].id);
     html += '<button class="opt' + (on ? ' sel' : '') + '" data-i="'+j+'" aria-pressed="' + (on ? 'true' : 'false') + '" aria-keyshortcuts="' + (j < 9 ? String(j+1) : 'ABCDEFGH'.charAt(j-9)) + '"><div class="row">'
          +  '<span class="num">'+keyLabel(j)+'</span>'
          +  '<span class="body"><span class="lb">'+esc(o.lb)+'</span>'
-         +  (o.ds ? '<span class="ds">'+esc(o.ds)+'</span>' : '')
+         +  (dsTxt ? '<span class="ds">'+esc(dsTxt)+'</span>' : '')
          +  '</span></div>' + (st.multi ? ('<span class="tick">' + (on ? '✓' : '') + '</span>') : '') + '</button>';
   }
   $('opts').className = 'opts' + (st.multi ? ' grid2' : (st.opts.length >= 6 ? ' dense' : ''));
