@@ -2241,15 +2241,52 @@ function renderResult(){
 
   $('pFirst').textContent = S.boss.first;
   $('pAnti').textContent = S.anti.short;
-  // 开局第 6 步是「恰好选三张」（选不满三张不让开始），所以这里不能劝人「只留一张」「再加一张」：
-  // 建议必须落在规则之内——换哪张、挪到哪个时段
-  $('pQuest').innerHTML = (R.total > 0 && R.doneN >= R.total)
-    ? '今天三张杠杆<b>全中</b>。明天可以换成更硬的三张，也可以把同样三张做得更狠一点。'
-    : (R.doneN >= 2
-      ? '今天勾掉 ' + R.doneN + ' 张。明天把剩下的那张挪到<b>最前面</b>，别留到晚上。'
-      : (R.doneN === 0
-        ? '今天三张杠杆一张都没勾上。明天别贪多，先把其中<b>最容易的一张</b>排进上午——一张落了地，另外两张才有意义。'
-        : '今天只勾掉 1 张，还剩两张没动。明天把没动的那两张换成更小的动作，或者至少挪到<b>上午</b>——三张全堆到晚上，很可能一张都做不完。'));
+  // 开局第 6 步是「恰好选三张」（选不满三张不让开始），所以这里不能劝人「只留一张」「再加一张」。
+  // 也不能劝人「挪到上午 / 挪到最前面」：17 张里有 8 张全天只在一个时段出现，
+  // 「写 200 字复盘」「摆好明天起跑姿势」根本不在上午——那是句做不到的建议。
+  // 现在按每张卡真正的时段写：说清它今天几次机会、在哪些点，让人知道明天该把哪个时段留给谁
+  (function(){
+    var undone = [], m = questSlotView(), i, q;
+    for(i=0;i<S.quests.length;i++){
+      if(S.done[S.quests[i]]) continue;
+      q = qById(S.quests[i]);
+      if(q) undone.push(q);
+    }
+    function win(txt, id){
+      var ts = m[id] || [];
+      if(!ts.length) return txt;
+      return txt + (ts.length === 1
+        ? '只在 <b>' + ts[0] + '</b> 出现一次'
+        : '有 <b>' + ts.length + '</b> 次机会（' + ts.join(' / ') + '）');
+    }
+    var html;
+    if(R.total <= 0){
+      // 存档里杠杆全丢了的极端情况：别在这里抛错（外层虽然兜得住，但会变成白页那一套）
+      html = '今天没有设置杠杆。明天开局选三张，让一天有个具体的落点。';
+    }else if(R.total !== 3){
+      // 正常一局恒为 3 张；旧档/坏档可能是 1–2 张，那就别硬写「三张」
+      html = '今天勾掉 ' + R.doneN + ' / ' + R.total + ' 张。'
+        + (undone.length
+          ? '没动的：' + undone.map(function(q){ return win('「<b>' + esc(q.t) + '</b>」', q.id); }).join('；') + '。'
+          : '全部勾到了。');
+    }else if(!undone.length || R.doneN >= R.total){
+      html = '今天三张杠杆<b>全中</b>。明天可以换成更硬的三张，也可以把同样三张做得更狠一点。';
+    }else if(R.doneN >= 2){
+      html = '今天勾掉 ' + R.doneN + ' 张，只剩「<b>' + esc(undone[0].t) + '</b>」没做——'
+        + win('它', undone[0].id) + '。明天先把这个时段的别的事挪开，别到那一段才发现自己腾不出手。';
+    }else if(R.doneN === 0){
+      html = '今天三张杠杆一张都没勾上。明天别贪多，先把其中<b>最容易的一张</b>排进它出现的那个时段——'
+        + win('「' + esc(undone[0].t) + '」', undone[0].id) + '。一张落了地，另外两张才有意义。';
+    }else if(undone.length < 2){
+      html = '今天只勾掉 ' + R.doneN + ' 张，还剩「<b>' + esc(undone[0].t) + '</b>」没动——'
+        + win('它', undone[0].id) + '。明天先把它排进那一段。';
+    }else{
+      html = '今天只勾掉 1 张，还剩两张没动：' + win('「<b>' + esc(undone[0].t) + '</b>」', undone[0].id)
+        + '，' + win('「<b>' + esc(undone[1].t) + '</b>」', undone[1].id)
+        + '。明天先按卡上的时段给它们各留一个位置，再谈做多。';
+    }
+    $('pQuest').innerHTML = html;
+  })();
 
   $('resQuote').textContent = S.faith >= 60
     ? '「你不是在追求一个模糊的目标，你是在逃离一个具体的噩梦。」——今天你两边都用上了。'
