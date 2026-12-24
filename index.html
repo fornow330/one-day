@@ -237,6 +237,10 @@
   .quests li span.box{flex:0 0 auto;width:12px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.18);margin-top:4px;display:flex;align-items:center;justify-content:center;font-size:8px;color:#191308}
   .quests li span.tx{flex:1 1 auto}
   .quests li.done{color:#8a857b;text-decoration:line-through}
+  /* 今天的时段已经过去、这一张再做不掉了：虚框 + 变淡（用删除线会被读成「已完成」） */
+  .quests li.gone{color:#7d766c}
+  .quests li.gone span.tx{opacity:.6}
+  .quests li.gone span.box{border-style:dashed;border-color:rgba(224,122,86,.55)}
   .quests li.done span.box{background:var(--amber);border-color:var(--amber)}
 
   /* ===== 结算 ===== */
@@ -1875,8 +1879,29 @@ function renderHUD(){
 }
 
 var _qh = null, _qKey = '';
+/* 一张杠杆今天还剩哪几次机会：列表里顺手说清，别让人一直等一个已经过去的时段。
+   返回 {tip: 说给人听的一句话, gone: 今天的时段已经全部过去（这一张今天做不掉了）} */
+var _slotsCache = null;
+function questWindow(id){
+  if(S.done[id]) return {tip:'已完成', gone:false};
+  if(!ROUNDS || !ROUNDS.length) return {tip:'', gone:false};
+  // 标签是静态数据，一天的时段表不会变：算一次存住（列表每回合都要问，别每问一次重建 15 个回合）
+  if(!_slotsCache) _slotsCache = questSlots().slots;
+  var slots = _slotsCache[id] || [], left = [], ts = [], i;
+  for(i=0;i<slots.length;i++) if(slots[i] >= S.round) left.push(slots[i]);
+  if(!left.length) return {tip:'今天的时段已经过去了，这一张今天做不掉了', gone:true};
+  for(i=0;i<left.length;i++) ts.push((ROUNDS[left[i]] && ROUNDS[left[i]].time) || '');
+  if(left.length === 1){
+    if(left[0] === S.round) return {tip:'就是这一回合 · ' + ts[0], gone:false};
+    // 全天只有这一次机会 ≠ 前面几次都错过了：前者说「只在」，后者才说「只剩」
+    return {tip: (slots.length === 1 ? '只在 ' + ts[0] + ' 一次' : '只剩 ' + ts[0] + ' 这一次机会'), gone:false};
+  }
+  return {tip:'今天还有 ' + left.length + ' 次机会：' + ts.join(' / '), gone:false};
+}
 function renderQuests(){
-  var key = S.quests.join(',') + '|' + (S.quests.length ? S.quests.map(function(id){ return S.done[id] ? 1 : 0; }).join('') : '');
+  // 回合号也要进缓存键：每过一回合，「还剩几次机会」「已经过去」都会变
+  var key = S.quests.join(',') + '|' + S.round + '|'
+    + (S.quests.length ? S.quests.map(function(id){ return S.done[id] ? 1 : 0; }).join('') : '');
   if(key === _qKey && _qh && _qh.isConnected) return;
   _qKey = key;
   var doneCount = 0, html = '';
@@ -1884,7 +1909,9 @@ function renderQuests(){
     var id = S.quests[i], q = qById(id), d = !!S.done[id];
     if(!q) continue;
     if(d) doneCount++;
-    html += '<li class="' + (d?'done':'') + '"><span class="box">' + (d?'✓':'') + '</span><span class="tx">' + esc(q.t) + '</span></li>';
+    var win = questWindow(id);
+    html += '<li class="' + (d?'done':(win.gone?'gone':'')) + '"' + (win.tip ? ' title="' + esc(win.tip) + '"' : '')
+         +  '><span class="box">' + (d?'✓':'') + '</span><span class="tx">' + esc(q.t) + '</span></li>';
   }
   $('questList').innerHTML = html;
   if(!_qh) _qh = document.querySelector('.quests .qh');
