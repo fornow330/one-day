@@ -1069,6 +1069,57 @@ function toast(msg, dur, wrap){
 }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function qById(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return QUESTS[i]; return null; }
+/* 有些杠杆只在同一个时段出现一次：21:30 的「写 200 字复盘 / 摆好明天起跑姿势」、
+   15:00 的「25 分钟深度投入 / 清空一次桌面」。同时选两张，无论怎么打都必有一张做不掉，
+   「三张杠杆全中」那 8% 的收尾伤害与「临门一脚」就永远拿不到——而界面从没告诉玩家这件事。
+   这里算清楚「哪两张不能同时选」，选卡时直接拦住，读档里已经同时存在的在归一化时去掉后一张。 */
+var _clashCache = null;
+/* 返回 {slots: 每个杠杆能完成的回合号, co: 同一张卡上同时出现的标签对} */
+function questSlots(){
+  var rs = buildRounds(), m = {}, co = {}, i, j, k, q;
+  for(i=0;i<rs.length;i++){
+    var os = rs[i].opts || [];
+    for(j=0;j<os.length;j++){
+      var tg = os[j].tags || [];
+      for(k=0;k<tg.length;k++){
+        var id = tg[k];
+        if(!m[id]) m[id] = [];
+        if(m[id].indexOf(i) < 0) m[id].push(i);
+        // 同一张卡带着的两个标签可以一次勾掉（12:20 那张「吃完走二十分钟」就同时算 walk/water/body）
+        for(q=k+1;q<tg.length;q++) co[[id, tg[q]].sort().join('|')] = 1;
+      }
+    }
+  }
+  return {slots:m, co:co};
+}
+function questClash(){
+  if(_clashCache) return _clashCache;
+  var d = questSlots(), m = d.slots, co = d.co, ks = Object.keys(m), out = [];
+  for(var a=0;a<ks.length;a++){
+    for(var b=a+1;b<ks.length;b++){
+      var x = m[ks[a]], y = m[ks[b]];
+      if(x.length !== 1 || y.length !== 1 || x[0] !== y[0]) continue;
+      if(co[[ks[a], ks[b]].sort().join('|')]) continue;   // 同一张卡能一起勾掉，不算冲突
+      out.push([ks[a], ks[b], x[0]]);
+    }
+  }
+  _clashCache = out;
+  return out;
+}
+/* 这两张为什么不能一起选：返回给玩家的一句话；没有冲突返回 '' */
+function clashMsg(id, others){
+  var cl = questClash();
+  for(var i=0;i<cl.length;i++){
+    var a = cl[i][0], b = cl[i][1];
+    var hit = (a === id) ? b : ((b === id) ? a : null);
+    if(!hit || others.indexOf(hit) < 0) continue;
+    var t0 = qById(id), t1 = qById(hit);
+    var rs = buildRounds(), tm = (rs[cl[i][2]] && rs[cl[i][2]].time) || '晚上';
+    return '「' + (t0 ? t0.t : id) + '」和「' + (t1 ? t1.t : hit) + '」都只在 ' + tm
+         + ' 出现——两张都选，必有一张做不掉。换一张吧。';
+  }
+  return '';
+}
 /* 选项顺序不能固定：
    三张卡的原始排列是有规律的（第一张 57% 是「硬推」，第二、三张各 47% 是「走神」），
    于是「每回合都点第一张」等于每回合都挑了最狠的那张——200 局实测均分 87、没有一局低于 A；
@@ -1097,6 +1148,13 @@ function normalizeQuests(){
     qok.push(qid);
   }
   var qBack = ['hard','first','act'];
+  // 旧快照里可能同时存着「同一时段只能二选一」的两张（见 questClash）：留先选的那张，
+  // 否则这一局的三张杠杆从开局就是「最多 2 / 3」，结算还会劝人「把剩下的挪到最前面」
+  var cl0 = questClash();
+  for(var c0=0; c0<cl0.length; c0++){
+    var ia = qok.indexOf(cl0[c0][0]), ib = qok.indexOf(cl0[c0][1]);
+    if(ia >= 0 && ib >= 0) qok.splice(Math.max(ia, ib), 1);
+  }
   for(var b=0;b<qBack.length && qok.length<3;b++){
     if(qok.indexOf(qBack[b]) < 0) qok.push(qBack[b]);
   }
@@ -2179,7 +2237,14 @@ $('opts').addEventListener('click', function(ev){
     if(ev.isTrusted && _leverTap && _leverTap.i === idx && nowT - _leverTap.t < 260) return;
     _leverTap = {i: idx, t: nowT};
     if(pos >= 0){ picked.splice(pos,1); b.classList.remove('sel'); }
-    else if(picked.length < st.multi){ picked.push(idx); b.classList.add('sel'); }
+    else if(picked.length < st.multi){
+      // 同一时段只能二选一的两张：先拦，再选——不拦的话玩家选完三张才发现必有一张做不掉
+      var others = [];
+      for(var pi=0; pi<picked.length; pi++){ var oId = QUESTS[picked[pi]] && QUESTS[picked[pi]].id; if(oId) others.push(oId); }
+      var cf = clashMsg((QUESTS[idx] && QUESTS[idx].id) || '', others);
+      if(cf){ toast(cf, 3200, true); return; }
+      picked.push(idx); b.classList.add('sel');
+    }
     else { toast('最多选 ' + st.multi + ' 个'); return; }
     leverSel = picked.slice();
     b.querySelector('.tick').textContent = b.classList.contains('sel') ? '✓' : '';
