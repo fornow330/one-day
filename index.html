@@ -1910,7 +1910,10 @@ function renderQuests(){
     if(!q) continue;
     if(d) doneCount++;
     var win = questWindow(id);
-    html += '<li class="' + (d?'done':(win.gone?'gone':'')) + '"' + (win.tip ? ' title="' + esc(win.tip) + '"' : '')
+    // 这句「还剩几次机会」原先只在 title 里：触屏点一下能读到，读屏却读不到（title 不保证播报）。
+    // 补 aria-label 把「名字 + 实况」讲完整，视觉不变
+    html += '<li class="' + (d?'done':(win.gone?'gone':'')) + '"'
+         +  (win.tip ? ' title="' + esc(win.tip) + '" aria-label="' + esc(q.t + ' · ' + win.tip) + '"' : '')
          +  '><span class="box">' + (d?'✓':'') + '</span><span class="tx">' + esc(q.t) + '</span></li>';
   }
   $('questList').innerHTML = html;
