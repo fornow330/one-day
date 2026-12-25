@@ -1894,28 +1894,37 @@ function questWindow(id){
   var slots = questSlots().slots[id] || [], left = [], ts = [], i;
   // 本回合要是被突替换掉了，这一格就不是「机会」：11:30 那张突发卡的三条里没有「说清我在做什么」，
   // 列表却写着「今天还有 3 次机会：11:30 / 12:20 / 17:20」——玩家照着列表等这一回合，等到的是别人的事
-  var away = false;
-  if(VIEW && VIEW._ri === S.round && VIEW.opts && slots.indexOf(S.round) >= 0){
-    var here = false;
+  // 反过来也要认：突发卡自带的那几条本来不在时段表里，可它们身上照样挂着杠杆标签
+  // （17:20 的突发卡就有一条带「不刷手机」）。玩家真点了，applyE 是会把它记成完成的，
+  // 列表要是还写「今天这一张做不掉了」，等于骗人放弃一次本来能做的机会
+  var here = false;
+  if(VIEW && VIEW._ri === S.round && VIEW.opts){
     for(i=0;i<VIEW.opts.length;i++) if(((VIEW.opts[i].tags) || []).indexOf(id) >= 0){ here = true; break; }
-    away = !here;
   }
+  var away = !here && !!VIEW && VIEW._ri === S.round && slots.indexOf(S.round) >= 0;
   for(i=0;i<slots.length;i++){
     if(slots[i] < S.round) continue;
     if(away && slots[i] === S.round) continue;
     left.push(slots[i]);
   }
   var pre = away ? '这一回合被突发占掉了 · ' : '';
-  if(!left.length) return away
-    ? {tip:'这一回合被突发占掉了，今天这一张做不掉了', gone:true, away:true}
-    : {tip:'今天的时段已经过去了，这一张今天做不掉了', gone:true};
-  for(i=0;i<left.length;i++) ts.push((ROUNDS[left[i]] && ROUNDS[left[i]].time) || '');
-  if(left.length === 1){
-    if(left[0] === S.round) return {tip:'就是这一回合 · ' + ts[0], gone:false};
-    // 全天只有这一次机会 ≠ 前面几次都错过了：前者说「只在」，后者才说「只剩」
-    return {tip: pre + (slots.length === 1 ? '只在 ' + ts[0] + ' 一次' : '只剩 ' + ts[0] + ' 这一次机会'), gone:false};
+  if(!left.length){
+    if(here) return {tip:'这一回合的突发里正好有一件，做了照样算', gone:false};
+    return away
+      ? {tip:'这一回合被突发占掉了，今天这一张做不掉了', gone:true, away:true}
+      : {tip:'今天的时段已经过去了，这一张今天做不掉了', gone:true};
   }
-  return {tip: pre + '今天还有 ' + left.length + ' 次机会：' + ts.join(' / '), gone:false};
+  for(i=0;i<left.length;i++) ts.push((ROUNDS[left[i]] && ROUNDS[left[i]].time) || '');
+  // 这一回合的突发卡里另有一件（时段表里没有）：机会表里要点出来，否则玩家看着「还有 2 次机会：12:20 / 17:20」
+  // 会以为眼前这一条是别人家的事
+  var bonus = (here && VIEW && VIEW.crisis && slots.indexOf(S.round) < 0)
+    ? '这一回合的突发里也有一件 · ' : '';   // 只有真的不是本时段那一格时才说「突发里有」
+  if(left.length === 1){
+    if(left[0] === S.round) return {tip: bonus + '就是这一回合 · ' + ts[0], gone:false};
+    // 全天只有这一次机会 ≠ 前面几次都错过了：前者说「只在」，后者才说「只剩」
+    return {tip: pre + bonus + (slots.length === 1 ? '只在 ' + ts[0] + ' 一次' : '只剩 ' + ts[0] + ' 这一次机会'), gone:false};
+  }
+  return {tip: pre + bonus + '今天还有 ' + left.length + ' 次机会：' + ts.join(' / '), gone:false};
 }
 function renderQuests(){
   // 回合号也要进缓存键：每过一回合，「还剩几次机会」「已经过去」都会变
