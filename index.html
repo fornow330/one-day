@@ -1141,12 +1141,14 @@ function slotText(id){
 /* 突发会把 11:30 / 14:00 / 17:20 这三个回合整张换掉，连杠杆标签一起换掉。
    「说清我在做什么」(msg) 与「先做最难的那一件」(first) 的第三次机会正好落在 17:20：
    前面两次都错过了的话，这一次再被突发占掉，这一局就再也凑不满三张——
-   结算那 8% 收尾伤害和「临门一脚」一起落空，而卡面上写的是「3 次机会」，
-   玩家没法知道第三次已经没了。规则：突发不许吃掉「你选的、还没勾掉的杠杆」今天的最后一次机会。
-   判据只看 base 时段，并且往后递推——后面那一段本身也可能是危机回合，
-   到那里会被同一条规则再挡一次，归纳下来「选好的三张今天一定有位置」成立。 */
-function crisisBlocked(round){
-  var q = S.quests || [], slots = questSlots().slots, done = S.done || {};
+   结算那 8% 收尾伤害和「临门一脚」一起落空，而卡面上写的是「3 次机会」。
+   一开始的做法是「这一回合干脆不出突发」，结果 650 种可选的三张组合里有 2 种
+   （first+no+ask / msg+no+ask）整天一个突发都不会出现——开场承诺的「随时被突发打断」
+   被选卡选没了，而那 2 种恰好是最省事的选法，等于白送一个「无突发模式」；
+   另有 67 种组合会砍掉三场里的两场。所以现在不再取消突发，改成把被占掉的那一次机会
+   原样补进这一回合（多出一条选项）。返回「这一回合会被吃掉最后机会」的杠杆 id。 */
+function lastChanceQuests(round){
+  var q = S.quests || [], slots = questSlots().slots, done = S.done || {}, out = [];
   for(var i=0;i<q.length;i++){
     var id = q[i];
     if(done[id]) continue;                     // 已经勾掉了，不怕占
@@ -1154,9 +1156,9 @@ function crisisBlocked(round){
     if(sl.indexOf(round) < 0) continue;        // 这一回合本来就没有它
     var later = 0, j;
     for(j=0;j<sl.length;j++) if(sl[j] > round) later++;
-    if(!later) return true;                    // 这是最后一次机会，别动
+    if(!later) out.push(id);                   // 这是今天最后一次机会
   }
-  return false;
+  return out;
 }
 /* 这两张为什么不能一起选：返回给玩家的一句话；没有冲突返回 '' */
 function clashMsg(id, others){
@@ -1364,7 +1366,7 @@ var STEPS = [
     opts: BOSSES.map(function(x){ return {lb:x.name, ds:'今天要做的，就是把它一点点打掉'}; }),
     pick:function(i){ S.boss = BOSSES[i]; } },
   { title:'今天的三个杠杆，选三个',
-    hint:'选多了等于没选。三个，是今天真正会做的量。卡上写着它今天有几次机会——「只在 … 一次」的，错过那个时段就再也做不掉；反过来，选好的三张今天一定有位置，突发不会把它们挤掉。键盘：前九张按 1–9，第十张起按 A–H。',
+    hint:'选多了等于没选。三个，是今天真正会做的量。卡上写着它今天有几次机会——「只在 … 一次」的，错过那个时段就再也做不掉；反过来，选好的三张今天一定有位置：突发不会把它们挤掉，真撞上了，那一回合会多出一条你原本的选择。键盘：前九张按 1–9，第十张起按 A–H。',
     multi:3,
     opts: QUESTS.map(function(x){ return {lb:x.t, ds:''}; }),
     pick:function(list){ S.quests = list; } }
@@ -2009,7 +2011,7 @@ function renderRound(){
       if(!S.usedCrisis) S.usedCrisis = [];
       var ck = S.crisisMap[S.round];
       if(typeof ck !== 'number'){
-        if(!crisisBlocked(S.round) && Math.random() < 0.55){
+        if(Math.random() < 0.55){
           var pool = [];
           for(var ci=0;ci<CRISES.length;ci++) if(S.usedCrisis.indexOf(ci) < 0) pool.push(ci);
           if(!pool.length){ S.usedCrisis = []; for(var cj=0;cj<CRISES.length;cj++) pool.push(cj); }
@@ -2024,6 +2026,24 @@ function renderRound(){
         view.text = c.text;
         view.opts = orderOpts(c.opts, S.round);
         view.crisis = true;
+        // 这一张突发会不会吃掉「你选的、还没勾掉的杠杆」今天的最后一次机会？
+        // 会的话就把原来那一条机会原样补进这一回合（多发一条选项），两边都不丢：
+        // 突发照出，三张杠杆仍然可能全中。补进来的就是原卡那一回合的那条选项，数值文案一字不改。
+        var miss = lastChanceQuests(S.round), extra = [], mi, k2, e2;
+        for(mi=0; mi<miss.length; mi++){
+          var mid = miss[mi], have = false;
+          for(k2=0;k2<view.opts.length;k2++) if(((view.opts[k2].tags)||[]).indexOf(mid) >= 0) have = true;
+          if(have) continue;                    // 这张突发本身就带这个标签，不用补
+          for(k2=0;k2<r.opts.length;k2++){
+            var bo = r.opts[k2], bt = bo.tags || [];
+            if(bt.indexOf(mid) < 0) continue;
+            var dup = false;
+            for(e2=0;e2<extra.length;e2++) if(extra[e2].lb === bo.lb) dup = true;
+            if(!dup) extra.push({lb:bo.lb, kind:bo.kind, e:bo.e, tags:bt.slice(), res:bo.res});
+          }
+        }
+        // 补进来的选项也要一起洗：不然「第四条」这个位置本身就告诉玩家那是自己的机会
+        if(extra.length) view.opts = orderOpts(view.opts.concat(extra), S.round);
       }
     }
   }
