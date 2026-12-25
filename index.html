@@ -1183,13 +1183,20 @@ function clashMsg(id, others){
    而一直点第二张均分 11.6、全 D。位置本身在替玩家答题，玩家不必读文案。
    这里按「当天的盐值 + 回合号」做确定性洗牌：同一天同一回合的顺序固定（刷新、续局、重渲染都不变），
    跨天换一个顺序。数值、文案、判定一概不动，只是不再让位置泄露答案。 */
-function orderOpts(arr, round){
+function orderOpts(arr, round, seq){
   var a = arr.slice();
   if(a.length < 2) return a;
   var s = (((num(S.salt, 0)) >>> 0) ^ ((round + 1) * 2654435761)) >>> 0;
+  /* seq>0 用于「同一回合洗第二遍」：必须换一个种子。
+     用同一个种子再洗一遍，等于对同一副牌连做两次完全相同的洗牌（π²）——
+     牌的落点会牢牢记住自己的原始位置：实测补进来那条（原始末位）落在 B 占 40%、
+     落在 E 恰好 0%，A 只有 9.1%。位置又把答案说出来了。 */
+  if(seq) s = (s ^ Math.imul(seq | 0, -1640531527)) >>> 0;
   for(var i=a.length-1;i>0;i--){
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    var j = s % (i+1);
+    /* 取高位，不取低位：LCG 的低位周期极短，`s % (i+1)` 在 i+1 = 4 / 5 时会把牌钉在原位
+       （实测 4 张时某一张有 52.9% 概率被洗回原位、永远进不了末位）。按比例取高位才均匀。 */
+    var j = Math.floor(s / 4294967296 * (i + 1));
     var t = a[i]; a[i] = a[j]; a[j] = t;
   }
   return a;
@@ -2045,9 +2052,10 @@ function renderRound(){
             if(!dup) extra.push({lb:bo.lb, kind:bo.kind, e:bo.e, tags:bt.slice(), res:bo.res});
           }
         }
-        // 补进来的选项也要一起洗：不然「第四条」这个位置本身就告诉玩家那是自己的机会
+        // 补进来的选项也要一起洗：不然「第四条」这个位置本身就告诉玩家那是自己的机会。
+        // 第二遍必须换种子（seq=1）：同一种子洗两遍会让牌回到原位，位置照样泄露
         if(extra.length){
-          view.opts = orderOpts(view.opts.concat(extra), S.round);
+          view.opts = orderOpts(view.opts.concat(extra), S.round, 1);
           // 补进来的那条原文案属于「原来这一段的事」，直接摆在突发卡里会读不通
           // （「身体报警」底下出现「去。见人，聊点真的」）。场景下面补一句说清它是哪来的，
           // 但不点名是第几条——点名等于把答案的位置告诉玩家
