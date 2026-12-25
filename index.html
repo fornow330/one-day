@@ -1064,6 +1064,14 @@ function toast(msg, dur, wrap){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ el.classList.remove('on'); }, dur || 2100);
 }
+/* 收起浮层：toast('') 不算——那个写法照样会挂上 on（空文案 + 琥珀底色 = 屏幕底部一个空药丸）。
+   换屏（结算 / 开新的一天）时用它，把文字、计时器、on 一起清掉 */
+function clearToast(){
+  var el = $('toast'); if(!el) return;
+  clearTimeout(toastTimer);
+  el.className = 'toast';
+  el.textContent = '';
+}
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function qById(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return QUESTS[i]; return null; }
 /* 有些杠杆只在同一个时段出现一次：21:30 的「写 200 字复盘 / 摆好明天起跑姿势」、
@@ -1365,7 +1373,7 @@ var STEPS = [
     hint:'不是「变好」，是一件能打掉血的具体事。',
     opts: BOSSES.map(function(x){ return {lb:x.name, ds:'今天要做的，就是把它一点点打掉'}; }),
     pick:function(i){ S.boss = BOSSES[i]; } },
-  { title:'今天的三个杠杆，选三个',
+  { title:'今天的三个杠杆，挑哪三张',
     hint:'选多了等于没选。三个，是今天真正会做的量。卡上写着它今天有几次机会——「只在 … 一次」的，错过那个时段就再也做不掉；反过来，选好的三张今天一定有位置：突发不会把它们挤掉，真撞上了，那一回合会多出一条你原本的选择。键盘：前九张按 1–9，第十张起按 A–H。',
     multi:3,
     opts: QUESTS.map(function(x){ return {lb:x.t, ds:''}; }),
@@ -1661,6 +1669,7 @@ var _noCrashOnce = false;   // 见 renderRound：续局恢复「已选完」状�
 var _noDecayOnce = false;   // 见 renderRound：续局重画同一回合时不再扣一次专注
 
 function startDay(){
+  clearToast();         // 上一天/上一次开局的浮层不许跟到新的一天来
   S.resultSaved = false;
   S.settled = null;
   // 新的一天不能继承续局的「豁免」标记（renderRound 提前 return 时不会清）
@@ -2166,6 +2175,9 @@ function choose(opt){
 /* ================= 结算 ================= */
 function finish(){
   if(S.phase === 'result') return;          // 连点保护：结算只跑一次
+  // 最后那一回合的提示（「精力耗尽…」「杠杆完成…」）是 3 秒的浮层，会盖在结算页的
+  // 明日契约和「再过一天」上（320×480 实测挡住整块契约和按钮），换屏前先收掉
+  clearToast();
   clearResume();
   try{ document.title = '结算 · 一天'; }catch(e){}
   S.phase = 'result';
