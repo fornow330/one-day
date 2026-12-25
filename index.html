@@ -1885,13 +1885,13 @@ function renderHUD(){
 var _qh = null, _qKey = '';
 /* 一张杠杆今天还剩哪几次机会：列表里顺手说清，别让人一直等一个已经过去的时段。
    返回 {tip: 说给人听的一句话, gone: 今天的时段已经全部过去（这一张今天做不掉了）} */
-var _slotsCache = null;
 function questWindow(id){
   if(S.done[id]) return {tip:'已完成', gone:false};
   if(!ROUNDS || !ROUNDS.length) return {tip:'', gone:false};
-  // 标签是静态数据，一天的时段表不会变：算一次存住（列表每回合都要问，别每问一次重建 15 个回合）
-  if(!_slotsCache) _slotsCache = questSlots().slots;
-  var slots = _slotsCache[id] || [], left = [], ts = [], i;
+  // 时段表是静态数据，questSlots() 自己带缓存；这里只取「这张今天能在哪几回合勾」那一列。
+  // 别再往 _slotsCache 里塞东西：它是 questSlots() 的整份缓存 {slots, co, times}，
+  // 一旦被 slots 覆盖，下一次 questSlots() 就会把 slots 当整份结构返回，times 变 undefined
+  var slots = questSlots().slots[id] || [], left = [], ts = [], i;
   // 本回合要是被突替换掉了，这一格就不是「机会」：11:30 那张突发卡的三条里没有「说清我在做什么」，
   // 列表却写着「今天还有 3 次机会：11:30 / 12:20 / 17:20」——玩家照着列表等这一回合，等到的是别人的事
   var away = false;
