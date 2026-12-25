@@ -220,8 +220,10 @@
   .scene{font-family:var(--serif);font-size:clamp(15.5px,4.3vw,18.5px);line-height:1.7;margin:0 0 clamp(10px,1.8vh,18px);color:#eae2d4}
   .scene b{color:var(--amber);font-weight:600}
   .picked{font-size:11.5px;color:var(--dim);margin:0 0 6px;line-height:1.5}
-  /* 矮屏把「继续」留在首屏优先：这行只在屏够高时显示 */
-  @media (max-height:559px){#resZone .picked{display:none}}
+  /* 矮屏把「继续」留在首屏优先：这行压成一行省略号，而不是整行删掉——
+     删掉之后手机横屏（844×390 这类）结算时看不到「你选了 · 哪张卡」，
+     玩家刚点完就上翻，只能靠 res 文案猜自己选的是哪一条 */
+  @media (max-height:559px){#resZone .picked{font-size:10.5px;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
   .res{border-left:2px solid var(--amber);padding:1px 0 1px 12px;margin:0 0 12px;font-size:13px;color:#cfc6b8;line-height:1.7;animation:fade .3s ease both}
   .delta{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
   .chip{font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:20px;border:1px solid var(--line-soft);color:var(--dim)}
