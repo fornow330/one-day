@@ -749,7 +749,7 @@
         <span class="track"><span class="fill know" id="bKnow" style="transform:scaleX(0.44)"></span></span>
       </div>
       <div class="bossbar" id="pbBoss" role="progressbar" aria-label="BOSS 剩余血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"
-           title="打空就是通关。结算时还有两笔，都要三张杠杆全中：先打掉血上限的 8%；若这时只剩最后一格（≤10%）且知行 ≥70，直接清零。评级 S+ 在打空之外还要求信念 >10、收工时精力 ≥28。每一步的伤害看专注（越满越狠）、知行三档（≥78 ×1.18 / ≤32 ×0.78）、杂念（每层 −10%），精力 ≤15 时 ×0.6">
+           title="打空就是通关。结算时还有两笔，都要三张杠杆全中：先打掉血上限的 8%；若这时只剩最后一格（≤10%）且知行 ≥70，直接清零。评级 S+ 在打空之外还要求信念 >10、收工时精力 ≥28（硬核 ≥26）。每一步的伤害看专注（越满越狠）、知行三档（≥78 ×1.18 / ≤32 ×0.78）、杂念（每层 −10%），精力 ≤15 时 ×0.6">
         <div class="top"><span class="name" id="hudBoss">BOSS</span><span class="hp" id="hudHP">100 / 100</span></div>
         <span class="track"><span class="fill boss" id="bBoss" style="transform:scaleX(1.0)"></span></span>
       </div>
@@ -942,8 +942,8 @@ var CRISES = [
 ];
 
 var DIFFS = {
-  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:155, decay:4, cost:1.0,  dmg:3.2},
-  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:215, decay:5, cost:1.10, dmg:4.4}
+  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:155, decay:4, cost:1.0,  dmg:3.2, sp:28},
+  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:215, decay:5, cost:1.10, dmg:4.4, sp:26}
 };
 
 /* 难度按钮上的数字从 DIFFS 生成：以前是三处手抄（HTML 两处按钮 + 常量），
@@ -2183,7 +2183,11 @@ function computeResult(){
   var grade, title, verdict;
   // S+ 只给「打空了，而且没把自己打废」的一天：光靠每回合挑最狠的那张也能把 BOSS 磨死，
   // 但收工时精力只剩二十上下、专注几乎归零——那不叫通关，那叫拿明天换今天
-  if(S.bossHP === 0 && S.faith > 10 && S.energy >= 28){
+  // 门槛按难度走（日常 28 / 硬核 26）：硬核开局精力少 5、消耗 ×1.1、专注每回合多漏 1 点，
+  // 同一条「别把自己掏空」的线若也照抄 28，相当于悄悄把硬核的 S+ 收窄成日常的三分之一
+  // （实测同一套策略 80 局：日常 22.5% 拿 S+，硬核只有 7.5%；门槛 26 时两档都落在 21%~23%）
+  var spGate = num((DIFFS[S.diff] || DIFFS.normal).sp, 28);
+  if(S.bossHP === 0 && S.faith > 10 && S.energy >= spGate){
     grade = 'S+'; title = '今天通关了';
     verdict = '「<b>' + esc(S.boss.name) + '</b>」的血条清零了。不是因为你今天特别有意志力，是因为你排对了顺序'
       + (S.energy >= 35 ? '，也留够了力气' : '，虽然到晚上力气已经见了底')
