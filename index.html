@@ -219,6 +219,9 @@
   .scene-tag{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--amber);opacity:.85;margin-bottom:5px}
   .scene{font-family:var(--serif);font-size:clamp(15.5px,4.3vw,18.5px);line-height:1.7;margin:0 0 clamp(10px,1.8vh,18px);color:#eae2d4}
   .scene b{color:var(--amber);font-weight:600}
+  /* 突发回合里补进来的「原计划那一条」：不点名是哪一条（点了名等于告诉玩家答案的位置），
+     只说这一回合还留着你自己的一件事。不加这一句，那条文案会和突发的场景对不上 */
+  .scene-note{display:block;margin-top:6px;font-size:.86em;line-height:1.5;font-family:var(--sans);color:var(--amber);opacity:.8}
   .picked{font-size:11.5px;color:var(--dim);margin:0 0 6px;line-height:1.5}
   /* 矮屏把「继续」留在首屏优先：这行压成一行省略号，而不是整行删掉——
      删掉之后手机横屏（844×390 这类）结算时看不到「你选了 · 哪张卡」，
@@ -2043,7 +2046,13 @@ function renderRound(){
           }
         }
         // 补进来的选项也要一起洗：不然「第四条」这个位置本身就告诉玩家那是自己的机会
-        if(extra.length) view.opts = orderOpts(view.opts.concat(extra), S.round);
+        if(extra.length){
+          view.opts = orderOpts(view.opts.concat(extra), S.round);
+          // 补进来的那条原文案属于「原来这一段的事」，直接摆在突发卡里会读不通
+          // （「身体报警」底下出现「去。见人，聊点真的」）。场景下面补一句说清它是哪来的，
+          // 但不点名是第几条——点名等于把答案的位置告诉玩家
+          view.text = c.text + '<br><span class="scene-note">你原来这一段还留着一件事：它也在这几条里，做了照样算。</span>';
+        }
       }
     }
   }
