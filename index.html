@@ -2310,7 +2310,7 @@ function renderResult(){
           ? '没动的：' + undone.map(function(q){ return win('「<b>' + esc(q.t) + '</b>」', q.id); }).join('；') + '。'
           : '全部勾到了。');
     }else if(!undone.length || R.doneN >= R.total){
-      html = '今天三张杠杆<b>全中</b>。明天可以换成更硬的三张，也可以把同样三张做得更狠一点。';
+      html = '今天三张杠杆<b>全中</b>。想更狠：点下面的「再过一天」，同样三张再来一遍；想换三张：点「回到开头」重选那六步。';
     }else if(R.doneN >= 2){
       html = '今天勾掉 ' + R.doneN + ' 张，只剩「<b>' + esc(undone[0].t) + '</b>」没做——'
         + win('它', undone[0].id) + '。明天先把这个时段的别的事挪开，别到那一段才发现自己腾不出手。';
@@ -2521,6 +2521,16 @@ document.addEventListener('keydown', function(ev){
     // 想用 Enter 取消一张卡，会被当成「就这样，开始这一天」直接开局（实测卡没动、局已经开了）
     if(ae2 && (ae2.tagName === 'BUTTON' || ae2.tagName === 'A')) return;
     if($('screen-setup').classList.contains('on') && nx && !nx.hasAttribute('disabled')){ ev.preventDefault(); nx.click(); }
+    return;
+  }
+  // 早上那六步的「‹ 上一步」只有鼠标/触屏点得到：纯键盘玩家要退回去改一步，
+  // 得先 Tab 到那个小按钮再按 Enter——而这一步正好在最容易选错的六步里。
+  // 给 Backspace 与 ← 做同一件事（只在六步屏里生效，白天的数字/字母键不受影响）
+  if(k === 'Backspace' || k === 'ArrowLeft'){
+    if($('screen-setup').classList.contains('on') && stepIdx > 0){
+      ev.preventDefault();
+      var bk0 = $('backBtn'); if(bk0) bk0.click();
+    }
     return;
   }
   if(k.length !== 1) return;
