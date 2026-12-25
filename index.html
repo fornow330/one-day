@@ -1890,15 +1890,30 @@ function questWindow(id){
   // 标签是静态数据，一天的时段表不会变：算一次存住（列表每回合都要问，别每问一次重建 15 个回合）
   if(!_slotsCache) _slotsCache = questSlots().slots;
   var slots = _slotsCache[id] || [], left = [], ts = [], i;
-  for(i=0;i<slots.length;i++) if(slots[i] >= S.round) left.push(slots[i]);
-  if(!left.length) return {tip:'今天的时段已经过去了，这一张今天做不掉了', gone:true};
+  // 本回合要是被突替换掉了，这一格就不是「机会」：11:30 那张突发卡的三条里没有「说清我在做什么」，
+  // 列表却写着「今天还有 3 次机会：11:30 / 12:20 / 17:20」——玩家照着列表等这一回合，等到的是别人的事
+  var away = false;
+  if(VIEW && VIEW._ri === S.round && VIEW.opts && slots.indexOf(S.round) >= 0){
+    var here = false;
+    for(i=0;i<VIEW.opts.length;i++) if(((VIEW.opts[i].tags) || []).indexOf(id) >= 0){ here = true; break; }
+    away = !here;
+  }
+  for(i=0;i<slots.length;i++){
+    if(slots[i] < S.round) continue;
+    if(away && slots[i] === S.round) continue;
+    left.push(slots[i]);
+  }
+  var pre = away ? '这一回合被突发占掉了 · ' : '';
+  if(!left.length) return away
+    ? {tip:'这一回合被突发占掉了，今天这一张做不掉了', gone:true, away:true}
+    : {tip:'今天的时段已经过去了，这一张今天做不掉了', gone:true};
   for(i=0;i<left.length;i++) ts.push((ROUNDS[left[i]] && ROUNDS[left[i]].time) || '');
   if(left.length === 1){
     if(left[0] === S.round) return {tip:'就是这一回合 · ' + ts[0], gone:false};
     // 全天只有这一次机会 ≠ 前面几次都错过了：前者说「只在」，后者才说「只剩」
-    return {tip: (slots.length === 1 ? '只在 ' + ts[0] + ' 一次' : '只剩 ' + ts[0] + ' 这一次机会'), gone:false};
+    return {tip: pre + (slots.length === 1 ? '只在 ' + ts[0] + ' 一次' : '只剩 ' + ts[0] + ' 这一次机会'), gone:false};
   }
-  return {tip:'今天还有 ' + left.length + ' 次机会：' + ts.join(' / '), gone:false};
+  return {tip: pre + '今天还有 ' + left.length + ' 次机会：' + ts.join(' / '), gone:false};
 }
 function renderQuests(){
   // 回合号也要进缓存键：每过一回合，「还剩几次机会」「已经过去」都会变
