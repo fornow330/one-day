@@ -2409,7 +2409,20 @@ function renderResult(){
     var date = (now.getMonth()+1) + '/' + now.getDate();
     saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN, know:S.know, d:S.diff});
   }
-  $('resKicker').textContent = '结算 · 累计第 ' + dayNo + ' 局';
+  // 结算眉标带一句「最好多少分」：一天一局，没有对比就看不出自己在往哪走。
+  // 历史是新的在前：第 0 条就是这一局（上面刚存进去），所以「最好」要从第 1 条算起，
+  // 才能区分「今天是不是最好的一局」。
+  // 只认数字型的 score：坏档里写成字符串/缺字段的记录不该把「最好」拉成 NaN
+  var prevBest = 0;
+  try{
+    var hh = loadHist();
+    for(var hi=1; hi<hh.length; hi++){
+      var hs = hh[hi] && hh[hi].score;
+      if(typeof hs === 'number' && isFinite(hs) && hs > prevBest) prevBest = hs;
+    }
+  }catch(e){}
+  $('resKicker').textContent = '结算 · 累计第 ' + dayNo + ' 局'
+    + (R.score > prevBest ? (prevBest > 0 ? ' · 这是最好的一局' : '') : ' · 最好 ' + prevBest + ' 分');
   renderHist();
 }
 
