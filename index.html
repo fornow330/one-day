@@ -301,6 +301,8 @@
   .quote{font-family:var(--serif);font-size:12px;color:#8e8578;line-height:1.7;margin:14px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.05)}
   .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:rgba(232,176,75,.95);color:#191308;font-size:12.5px;font-weight:500;padding:9px 16px;border-radius:30px;opacity:0;pointer-events:none;transition:opacity .25s ease, transform .25s ease;z-index:20;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis}
   .toast.on{opacity:1;transform:translate(-50%,0)}
+  /* 六步页的吸底按钮会把固定 18px 的提示压住（320×480 上「最多选 3 个」423~462 正好盖住按钮 417~470）。
+     偏移按按钮真实高度在 toast() 里算，这里不写死 */
   .toast.wrap{white-space:normal;max-width:min(86vw,420px);text-align:center;line-height:1.55;padding:10px 16px;border-radius:14px;height:auto;top:auto;overflow:visible;text-overflow:clip}
   .foot-note{font-family:var(--mono);font-size:10px;color:#858076;letter-spacing:.1em;margin:12px 0 0;text-align:center}
   .foot-note a{color:#a8a196;text-decoration:none;border-bottom:1px dotted rgba(168,161,150,.5);white-space:nowrap}
@@ -1107,7 +1109,9 @@ function nbTight(str){ return String(str).replace(/ (?=[+\u2212])/g, '\u00A0'); 
 /* 更硬的版本：把「信念 −5」整对包进 white-space:nowrap 的 span —— 光换不换行空格挡得住
    「信念」与「−5」之间断开，挡不住浏览器在「信/念」之间折行（中文默认处处可断） */
 function dsHtml(str){
-  return esc(String(str)).replace(/([^\s·\u3000<]+)[ \u00A0]([+\u2212]\d+)/g, '<span class="ch">$1 $2</span>');
+  /* 只认四条资源名：写成「空格前的一整串」时，「精力消耗更少（约 −15%）」会把「精力消耗更少（约 −15%」
+     整段包成不可断行，280 宽下比卡片宽 78px 顶出右边界；写成「2~4 个汉字」又会把「额外再 +4」「时伤害再 +10」包起来 */
+  return esc(String(str)).replace(/(精力|专注|信念|知行)[ \u00A0]([+\u2212]\d+)/g, '<span class="ch">$1 $2</span>');
 }
 var _screens = null;
 /* 每个屏对应一句标签页标题：切屏时同步，避免回到开场页还挂着上一局的「回合 15/15」 */
@@ -1135,6 +1139,15 @@ function toast(msg, dur, wrap){
   var el = $('toast'); if(!el) return;
   el.textContent = msg;
   el.className = 'toast' + (wrap ? ' wrap' : '') + ' on';
+  /* 六步页的底部按钮是吸底的，提示的固定 18px 会被它盖住，而按钮高度随字号/安全区变化（320 上 53px、412 上 65px），
+     写死偏移必然有一档压住——每次弹之前按按钮真实位置算一次 */
+  var st = $('screen-setup'), ft = $('setupFoot');
+  if(st && st.classList.contains('on') && ft && ft.getBoundingClientRect().height){
+    var gap = Math.max(0, window.innerHeight - ft.getBoundingClientRect().top);
+    el.style.bottom = (gap + 12) + 'px';
+  } else {
+    el.style.bottom = '';
+  }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ el.classList.remove('on'); }, dur || 2100);
 }
