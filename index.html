@@ -2443,9 +2443,12 @@ function renderResult(){
   var prevBest = 0;
   try{ prevBest = getBestScore(); }catch(e){}
   $('resKicker').textContent = '结算 · 累计第 ' + dayNo + ' 局'
-    + (R.score > prevBest ? (prevBest > 0 ? ' · 这是最好的一局' : '') : ' · 最好 ' + prevBest + ' 分');
-  // 重渲染（S.resultSaved 已为真）时这一句也是幂等的：max 不会把最高分写低
-  try{ if(R.score > prevBest) setBestScore(R.score); }catch(e){}
+    + (R.score > prevBest ? (prevBest > 0 ? ' · 这是最好的一局' : '')
+      : (R.score === prevBest && prevBest > 0 ? ' · 追平最好成绩 ' + prevBest + ' 分' : ' · 最好 ' + prevBest + ' 分'));
+  // 每次都把「两者取大」写回去，而不是只在今天更好时才写：老档第一次进来时最高分是从历史
+  // 兜底捞出来的，那时若今天成绩更差就一个字节也不写，等那天真掉出 7 条历史，最高分就没了。
+  // 重渲染（S.resultSaved 已为真）时也幂等：max 不会把最高分写低
+  try{ setBestScore(Math.max(prevBest, R.score)); }catch(e){}
   renderHist();
 }
 
