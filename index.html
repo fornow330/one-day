@@ -1259,6 +1259,26 @@ function loadHist(){
     });
   }catch(e){ return []; }
 }
+/* 「最好多少分」要真的是历史最好：历史只留 7 条，用历史算出来的其实是「近 7 局最好」——
+   第 8 局之后，第 1 局那个 90 分会悄悄掉出榜单，「最好」跟着往下掉，
+   于是一局 46 分也能被宣布成「这是最好的一局」。单独存一个只增不减的最高分。
+   老档没有这条时，从历史（第 0 条是今天，要跳过）里捞一次当起点。 */
+function getBestScore(){
+  try{
+    var v = parseInt(localStorage.getItem(BKEY) || '', 10);
+    if(isFinite(v) && v >= 0) return v;
+  }catch(e){}
+  var m = 0;
+  try{
+    var h = loadHist();
+    for(var i=1; i<h.length; i++){
+      var sc = h[i] && h[i].score;
+      if(typeof sc === 'number' && isFinite(sc) && sc > m) m = sc;
+    }
+  }catch(e2){}
+  return m;
+}
+function setBestScore(v){ try{ localStorage.setItem(BKEY, String(v)); }catch(e){} }
 function saveHist(rec){
   try{
     var h = loadHist(); h.unshift(rec); h = h.slice(0,7);
@@ -1266,6 +1286,7 @@ function saveHist(rec){
   }catch(e){}
 }
 var RKEY = 'one_day_resume_v1';
+var BKEY = 'one_day_best_v1';   // 历史最高分：历史只留 7 条，靠它才说得上「最好」
 function clearResume(){ try{ localStorage.removeItem(RKEY); }catch(e){} }
 /* 只把「正在进行的白天」存下来：切走应用被系统回收、刷新、误关标签页，
    回来还能接着打，而不是从开场页重新选六个选择 */
@@ -2417,19 +2438,14 @@ function renderResult(){
     saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN, know:S.know, d:S.diff});
   }
   // 结算眉标带一句「最好多少分」：一天一局，没有对比就看不出自己在往哪走。
-  // 历史是新的在前：第 0 条就是这一局（上面刚存进去），所以「最好」要从第 1 条算起，
-  // 才能区分「今天是不是最好的一局」。
-  // 只认数字型的 score：坏档里写成字符串/缺字段的记录不该把「最好」拉成 NaN
+  // 「最好」取的是只增不减的历史最高分（BKEY），不是历史那 7 条里的最大值——
+  // 后者会在第 8 局之后把第 1 局掉出去，「最好」反而往下走。
   var prevBest = 0;
-  try{
-    var hh = loadHist();
-    for(var hi=1; hi<hh.length; hi++){
-      var hs = hh[hi] && hh[hi].score;
-      if(typeof hs === 'number' && isFinite(hs) && hs > prevBest) prevBest = hs;
-    }
-  }catch(e){}
+  try{ prevBest = getBestScore(); }catch(e){}
   $('resKicker').textContent = '结算 · 累计第 ' + dayNo + ' 局'
     + (R.score > prevBest ? (prevBest > 0 ? ' · 这是最好的一局' : '') : ' · 最好 ' + prevBest + ' 分');
+  // 重渲染（S.resultSaved 已为真）时这一句也是幂等的：max 不会把最高分写低
+  try{ if(R.score > prevBest) setBestScore(R.score); }catch(e){}
   renderHist();
 }
 
