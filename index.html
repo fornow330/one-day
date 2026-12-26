@@ -175,10 +175,21 @@
   .opts.grid2 .opt .lb{font-size:12.3px;line-height:1.35;overflow-wrap:anywhere}   /* 允许折行：杠杆名截断会让玩家分不清选哪张 */
   .opts.grid2 .opt .tick{top:50%;right:8px;transform:translateY(-50%);width:15px;height:15px;border-radius:4px;font-size:9px}
   .opts.grid2 .opt .body{padding-right:20px}
-  .setup-foot{margin-top:var(--gap-m)}
+  /* 第 6 步 10 张卡在手机上一屏放不下，按钮被顶到 1000px 开外，玩家挑完三张得先滚到底才找得到「开始今天」。
+     六步里带按钮的只有第 1/2/6 步，卡片短时它就在原位，卡片长时它贴在可视区底部，永远点得到 */
+  .setup-foot{margin-top:var(--gap-m);position:sticky;bottom:0;z-index:2;
+    padding-top:10px;padding-bottom:2px;
+    background:linear-gradient(to top, var(--bg) 62%, rgba(10,9,8,.92) 82%, rgba(10,9,8,0));}
 
   /* ===== HUD ===== */
-  .screen.on#screen-day{padding-top:0}
+  /* 长屏上的空白：白天这一屏原来把内容全顶在上面，412×915 上杠杆清单下面空出约 500px。
+     改成纵向 flex，让「今日杠杆」用 margin-top:auto 贴到底部——选项位置一点没动（肌肉记忆不变），
+     空的只是那一块本来就没内容的地方。内容高于屏幕时 auto 归零，退化成原来的紧接排布 */
+  .screen.on#screen-day{display:flex;flex-direction:column;padding-top:0}
+  .screen.on#screen-day > .quests{margin-top:auto}
+  /* 但「已选完、正在看后果」那段出现时，清单不该被甩到屏幕最底：中间会空出一大块，
+     清单和「继续」之间隔着一整个空屏。有结果区时退回普通间距（resZone 空的时候没有这个兄弟） */
+  .screen.on#screen-day > #resZone:not(:empty) ~ .quests{margin-top:var(--gap-m)}
   /* 这条 HUD 原本挂着 backdrop-filter:blur(12px)：实拍对比（412/900 两种宽度、卷到第 2 屏）
      开关模糊的整屏像素差恒为 0 —— 背后是一整块深色纯色，模糊什么都没改变，
      却让浏览器每帧都要为这条吸顶栏重建一次背景滤镜层。删掉，透明度补到 .97 保持一致 */
@@ -422,6 +433,16 @@
     .quests{margin-top:3px;padding-top:2px}
     .quests li{font-size:10.8px;line-height:1.38}
     .foot-note{margin:2px 0;line-height:1.38}
+  }
+  /* 280 宽（折叠屏外屏）这类极窄屏：六步里第 1 步「下一步」底边 658px、超出 653px 屏高 5px，
+     按钮掉到首屏外。只压这一档的字号与内边距，不动 320 以上任何数值 */
+  @media (max-width:300px){
+    #screen-setup .q{font-size:16px;margin:4px 0 2px;line-height:1.25}
+    #screen-setup .hint{font-size:10.5px;margin-bottom:4px;line-height:1.5}
+    #screen-setup .opt{padding:5px 9px}
+    #screen-setup .opt .lb{font-size:12.6px;line-height:1.4}
+    #screen-setup .opt .ds{font-size:10.2px;margin-top:1px;line-height:1.35}
+    #screen-setup .setup-foot{margin-top:5px}
   }
   @media (max-width:340px){
     /* 320 宽两列放不下 8 个中文字，杠杆名会被截成省略号；改单列，宁可滚动 */
