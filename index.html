@@ -195,7 +195,7 @@
   .bar .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
   .bar span.n{font-size:10.5px;color:var(--dim)}
   .bar span.v{font-family:var(--mono);font-size:10.5px;color:#cfc6b8}
-  .track{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.09);overflow:hidden}
+  .track{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.09);overflow:hidden}
   .fill{position:relative;z-index:0;display:block;width:100%;height:100%;border-radius:2px;transform-origin:left center;transform:scaleX(0);transition:transform .45s cubic-bezier(.4,0,.2,1)}
   .fill.energy{background:linear-gradient(90deg,#7fb069,#a8cf8b)}
   .fill.focus{background:linear-gradient(90deg,#6c9bd1,#9dc0e6)}
@@ -226,7 +226,7 @@
   /* ===== 事件卡 ===== */
   .scene-tag{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--amber);opacity:.85;margin-bottom:5px}
   .scene{font-family:var(--serif);font-size:clamp(15.5px,4.3vw,18.5px);line-height:1.7;margin:0 0 clamp(10px,1.8vh,18px);color:#eae2d4}
-  .scene b{color:var(--amber);font-weight:600}
+  .scene b{color:var(--amber);font-weight:700}   /* 与 serif 400 形成足够对比；原本的 600 只此一处，为省一个中文字重并入 700 */
   /* 突发回合里补进来的「原计划那一条」：不点名是哪一条（点了名等于告诉玩家答案的位置），
      只说这一回合还留着你自己的一件事。不加这一句，那条文案会和突发的场景对不上 */
   .scene-note{display:block;margin-top:6px;font-size:.86em;line-height:1.5;font-family:var(--sans);color:var(--amber);opacity:.8}
@@ -318,6 +318,11 @@
   .dayrail i{flex:1 1 0;min-width:0;height:2px;border-radius:2px;background:rgba(255,255,255,.13);transition:background .3s ease}
   .dayrail i.done{background:rgba(232,176,75,.42)}
   .dayrail i.cur{background:var(--amber)}
+  /* 可能是突发的那三格（11:30 / 14:00 / 17:20）稍微冒出一点、偏红；
+     已经摇过且确定不来突发的（crisisMap = -1）就退回普通格，不骗人 */
+  .dayrail i.cr{height:6px;margin-top:-2px;margin-bottom:-2px;background:rgba(217,96,59,.6)}
+  .dayrail i.cr.done{background:rgba(217,96,59,.32)}
+  .dayrail i.cr.cur{background:#e07a56}
   /* 键盘焦点可见：统一 amber 描边，深色背景下也看得清 */
   .opt:focus-visible,.btn:focus-visible,.diff:focus-visible,.mute:focus-visible,.back:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 
@@ -778,7 +783,7 @@
         <span class="buff split" id="buffSplit" title="知行 ≤32：伤害 ×0.78，硬推时还会掉信念">知行分裂</span>
         <span class="buff clear" id="buffClear">已通关</span>
       </div>
-      <div class="dayline"><span class="rl" aria-hidden="true">今天</span><div class="dayrail" id="dayRail" aria-hidden="true"></div></div>
+      <div class="dayline" title="今天 15 个回合。颜色偏红、稍微冒出一点的几格是可能来突发的 11:30 / 14:00 / 17:20（每次约一半概率，摇过没来就退回普通格）"><span class="rl" aria-hidden="true">今天</span><div class="dayrail" id="dayRail" aria-hidden="true"></div></div>
     </div>
 
     <div class="scene-tag" id="sceneTag" role="heading" aria-level="2" aria-live="polite">07:20 · 出门前</div>
@@ -1956,7 +1961,10 @@ function renderHUD(){
       rail.innerHTML = rh;
     }
     for(var rj = 0; rj < rail.children.length; rj++){
-      var rc = rj < S.round ? 'd done' : (rj === S.round ? 'd cur' : 'd');
+      var rc = 'd' + (rj < S.round ? ' done' : (rj === S.round ? ' cur' : ''));
+      // 突发格：这一回合本身就是危机回合（r.crisis），且还没被判定为「不来」
+      var rr = ROUNDS[rj];
+      if(rr && rr.crisis) rc += (S.crisisMap && S.crisisMap[rj] === -1) ? '' : ' cr';
       if(rail.children[rj].className !== rc) rail.children[rj].className = rc;
     }
   }
