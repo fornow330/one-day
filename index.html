@@ -16,7 +16,12 @@
 <meta name="color-scheme" content="dark">
 <title>一天 · 早上六个选择（自我管理互动小工具）</title>
 <meta name="description" content="一个单文件、离线可用的自我管理互动小工具：早上做六个选择，按时段推进一天，晚上看一份复盘。非商业作品，不收集任何数据。">
-<!-- 字体异步加载：不阻塞首屏；到达后自动应用，失败则用系统字体 -->
+<!-- 字体异步加载：不阻塞首屏；到达后自动应用，失败则用系统字体。
+     字重按实际用到的一个不多一个不少：
+       无衬线 sans 400（正文）/500（按钮、选项、toast）/600（.verdict b 这类加粗强调）
+       衬线 serif 400（白天场景句、结尾引文）/600（场景句加粗）/700（提问标题）/900（大标题、评级）
+     原来的请求还带着 sans 300 与 sans 700，全站没有任何一条规则用到，
+     却要让手机多下两个中文字重分包（中文字重动辄 1MB 级）；一并去掉 -->
 <style>
   :root{
     --bg:#0a0908;
@@ -173,7 +178,10 @@
 
   /* ===== HUD ===== */
   .screen.on#screen-day{padding-top:0}
-  .hud{position:sticky;top:0;z-index:5;background:rgba(10,9,8,.94);backdrop-filter:blur(12px);
+  /* 这条 HUD 原本挂着 backdrop-filter:blur(12px)：实拍对比（412/900 两种宽度、卷到第 2 屏）
+     开关模糊的整屏像素差恒为 0 —— 背后是一整块深色纯色，模糊什么都没改变，
+     却让浏览器每帧都要为这条吸顶栏重建一次背景滤镜层。删掉，透明度补到 .97 保持一致 */
+  .hud{position:sticky;top:0;z-index:5;background:rgba(10,9,8,.97);
     margin:0 -16px 10px;padding:10px 16px 9px;border-bottom:1px solid rgba(255,255,255,.05)}
   .hud{margin-left:calc(-1 * max(16px, env(safe-area-inset-left)));
        margin-right:calc(-1 * max(16px, env(safe-area-inset-right)));
@@ -188,7 +196,7 @@
   .bar span.n{font-size:10.5px;color:var(--dim)}
   .bar span.v{font-family:var(--mono);font-size:10.5px;color:#cfc6b8}
   .track{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.09);overflow:hidden}
-  .fill{display:block;width:100%;height:100%;border-radius:2px;transform-origin:left center;transform:scaleX(0);transition:transform .45s cubic-bezier(.4,0,.2,1)}
+  .fill{position:relative;z-index:0;display:block;width:100%;height:100%;border-radius:2px;transform-origin:left center;transform:scaleX(0);transition:transform .45s cubic-bezier(.4,0,.2,1)}
   .fill.energy{background:linear-gradient(90deg,#7fb069,#a8cf8b)}
   .fill.focus{background:linear-gradient(90deg,#6c9bd1,#9dc0e6)}
   .fill.faith{background:linear-gradient(90deg,#e8b04b,#f4d08a)}
@@ -291,9 +299,25 @@
     .screen.on:not(#screen-day)::after{content:"";flex:0 0 auto;margin:auto}
   }
   @media (max-width:640px){
-    .hud{backdrop-filter:none;background:rgba(10,9,8,.97)}
     .mute{backdrop-filter:none;background:rgba(10,9,8,.9)}
   }
+  /* 阈值刻度：把「这条走到哪儿会发生什么」直接标在条上 —— 精力 15（透支）、专注 85（心流）、
+     知行 32（分裂）/78（合一）。这些数字原本只活在 title 里，玩家得记住；
+     刻度纯装饰、不参与命中测试，读屏仍靠 title 与 buff 灯 */
+  .track{position:relative}
+  .track.th::after,.track.th2::after,.track.th2::before{
+    content:'';position:absolute;z-index:1;top:0;bottom:0;width:1px;background:rgba(255,255,255,.5);pointer-events:none}
+  .track.th::after{left:calc(var(--t) * 1%)}
+  .track.th2::after{left:calc(var(--t) * 1%)}
+  .track.th2::before{left:calc(var(--t2) * 1%)}
+  /* 一天的进度轨：15 小格对应 15 个回合，走过的是琥珀、当前格最亮。
+     和早上那 6 个点同一套视觉语言，让「今天还剩多少」不用读数字也能看出来 */
+  .dayline{display:flex;align-items:center;gap:8px;margin:11px 0 0}
+  .dayline .rl{flex:0 0 auto;font-size:10px;color:var(--dim);letter-spacing:.04em}
+  .dayrail{flex:1 1 auto;display:flex;gap:4px}
+  .dayrail i{flex:1 1 0;min-width:0;height:2px;border-radius:2px;background:rgba(255,255,255,.13);transition:background .3s ease}
+  .dayrail i.done{background:rgba(232,176,75,.42)}
+  .dayrail i.cur{background:var(--amber)}
   /* 键盘焦点可见：统一 amber 描边，深色背景下也看得清 */
   .opt:focus-visible,.btn:focus-visible,.diff:focus-visible,.mute:focus-visible,.back:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 
@@ -716,7 +740,7 @@
         <div class="bar" id="pbEnergy" role="progressbar" aria-label="精力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"
              title="每一步都在花精力（硬核把消耗 ×1.1，只放大花掉的部分；「修行者」再省 15%）。精力 ≤15：这一击伤害 ×0.6，选项里的信念收益减半。掉到 0 就宕机：当场信念 −10，下一回合开头精力回 20、信念再 −6、杂念 +1，且接下来这一次选择的专注/信念/知行/伤害减半">
           <div class="top"><span class="n">精力</span><span class="v" id="vEnergy">60</span></div>
-          <span class="track"><span class="fill energy" id="bEnergy" style="transform:scaleX(0.6)"></span></span>
+          <span class="track th" style="--t:15"><span class="fill energy" id="bEnergy" style="transform:scaleX(0.6)"></span></span>
         </div>
         <!-- 专注有两条规则一直没写：每回合自然衰减（日常 −4 / 硬核 −5），以及休息/陪伴类的「专注 +」翻倍。
              实测同一张「专注 +6」：休息与陪伴都是 +12，硬推是 +2（自带 −4），醒来那一步仍是 +6（不翻倍）。
@@ -724,7 +748,7 @@
         <div class="bar" id="pbFocus" role="progressbar" aria-label="专注" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
              title="从第 2 个回合起每回合自然漏 4 点（硬核 5 点）；休息与陪伴类选项里的「专注 +」翻倍（醒来的第一分钟不翻倍）；硬推自带 −4 专注">
           <div class="top"><span class="n">专注</span><span class="v" id="vFocus">50</span></div>
-          <span class="track"><span class="fill focus" id="bFocus" style="transform:scaleX(0.5)"></span></span>
+          <span class="track th" style="--t:85"><span class="fill focus" id="bFocus" style="transform:scaleX(0.5)"></span></span>
         </div>
         <div class="bar" id="pbFaith" role="progressbar" aria-label="信念" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35"
              title="结算里占总分 16%。涨：勾掉一张杠杆 +5，多数选项也会给（精力 ≤15 时收益减半）。掉：走神、知行 ≤32 时的硬推（−2）、宕机（当场 −10，下一回合再 −6）。收工时 ≤10 而 BOSS 没打空，这一天只能是 D">
@@ -737,7 +761,7 @@
       <div class="knowrow" id="pbKnow" role="progressbar" aria-label="知行合一" aria-valuemin="0" aria-valuemax="100" aria-valuenow="44"
            title="硬推时专注 ≥40 且精力 >12 才算「做到」：知行 +8（心行者 +11；连续第三次硬推起每次再 +2，走神或看攻略后重新计数）；不达标就是硬撑，知行 −4。走神 −10 并清空连推；看攻略 −6；休息/陪伴 +3。以上都还要再叠加每回合的自然 −2：硬推净 +6（连续第三次起 +8）、心行者净 +9（连续第三次起 +11）、硬撑净 −6、走神净 −12。知行 ≥78 伤害 ×1.18；≤32 伤害 ×0.78，且硬推还会再掉 2 点信念">
         <div class="top"><span class="n">知行合一</span><span class="v" id="vKnow">44%</span></div>
-        <span class="track"><span class="fill know" id="bKnow" style="transform:scaleX(0.44)"></span></span>
+        <span class="track th2" style="--t:78;--t2:32"><span class="fill know" id="bKnow" style="transform:scaleX(0.44)"></span></span>
       </div>
       <div class="bossbar" id="pbBoss" role="progressbar" aria-label="BOSS 剩余血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"
            title="打空就是通关。结算时还有两笔，都要三张杠杆全中：先打掉血上限的 8%；若这时只剩最后一格（≤10%）且知行 ≥70，直接清零。评级 S+ 在打空之外还要求信念 >10、收工时精力 ≥28（硬核 ≥26）。每一步的伤害看专注（越满越狠）、知行三档（≥78 ×1.18 / ≤32 ×0.78）、杂念（每层 −10%），精力 ≤15 时 ×0.6">
@@ -754,6 +778,7 @@
         <span class="buff split" id="buffSplit" title="知行 ≤32：伤害 ×0.78，硬推时还会掉信念">知行分裂</span>
         <span class="buff clear" id="buffClear">已通关</span>
       </div>
+      <div class="dayline"><span class="rl" aria-hidden="true">今天</span><div class="dayrail" id="dayRail" aria-hidden="true"></div></div>
     </div>
 
     <div class="scene-tag" id="sceneTag" role="heading" aria-level="2" aria-live="polite">07:20 · 出门前</div>
@@ -1922,6 +1947,19 @@ function renderHUD(){
   var anyBuff = S.focus >= 85 || (S.combo >= 2 && S.focus >= 60) || S.energy <= 15 || S.crashNext || S.noise > 0
              || S.know >= 78 || S.know <= 32 || S.bossHP <= 0;
   hset('hudBuffs','c','buffs' + (anyBuff ? '' : ' none'));
+
+  // 一天 15 格的进度轨：只在每格状态真的变了时才重写 class，避免每回合 15 次无意义 DOM 写
+  var rail = $('dayRail');
+  if(rail){
+    if(rail.childElementCount !== ROUNDS.length){
+      var rh = ''; for(var ri = 0; ri < ROUNDS.length; ri++) rh += '<i></i>';
+      rail.innerHTML = rh;
+    }
+    for(var rj = 0; rj < rail.children.length; rj++){
+      var rc = rj < S.round ? 'd done' : (rj === S.round ? 'd cur' : 'd');
+      if(rail.children[rj].className !== rc) rail.children[rj].className = rc;
+    }
+  }
 }
 
 var _qh = null, _qKey = '';
