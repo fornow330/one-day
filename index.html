@@ -1033,6 +1033,9 @@ function $(id){
 }
 function clamp(v){ v = +v; if(v !== v) return 0; if(v === Infinity) return 100; if(v === -Infinity) return 0; return Math.max(0, Math.min(100, Math.round(v))); }
 function num(v, d){ return (typeof v === 'number' && isFinite(v)) ? v : d; }
+/* 进度条只认 0~1：手改过的存档（精力 999、信念 −5）会让 fill 变成 scaleX(9.99) 一路铺满整行、
+   甚至 scaleX(-0.05) 反向翻过去。数值本身在 applyE 里已经被 clamp，这里只兜渲染这一层 */
+function pct(v){ v = +v; if(!isFinite(v)) return 0; return Math.max(0, Math.min(1, v)); }
 /* 变化量统一用「+8 / −8」：真减号，和「BOSS −12」的排版一致 */
 function sgn(v){ return v > 0 ? '+' + v : (v < 0 ? '−' + (-v) : String(v)); }
 var _screens = null;
@@ -1305,6 +1308,9 @@ function loadResume(){
     if(typeof n[numOk[ni]] !== 'number' || !isFinite(n[numOk[ni]])){ clearResume(); return null; }
   }
   if(n.bossMax <= 0 || n.bossHP < 0 || n.bossHP > n.bossMax){ clearResume(); return null; }
+  // 四条属性是百分比：坏档里写成 999 / −5 时，HUD 会画出 10 倍宽的进度条（见 pct 那段注释），
+  // 读档时先收进 0~100，正常存档不受影响
+  n.energy = clamp(n.energy); n.focus = clamp(n.focus); n.faith = clamp(n.faith); n.know = clamp(n.know);
   var v = st.v;
   if(v && !(Array.isArray(v.opts) && v.opts.length && typeof v.text === 'string' && typeof v.tag === 'string')) v = null;
   // 选项本身也要完整：只有 lb 的残卡会让 choose() 读到 undefined.e 抛错，
@@ -1855,22 +1861,23 @@ function hset(id, prop, val){
   else el.className = val;
 }
 function renderHUD(){
-  hset('vEnergy','t',S.energy);
-  hset('vFocus','t',S.focus);
-  hset('vFaith','t',S.faith);
-  hset('vKnow','t',S.know + '%');
-  hset('bKnow','x',S.know / 100);
-  hset('bEnergy','x',S.energy / 100);
-  hset('bFocus','x',S.focus / 100);
-  hset('bFaith','x',S.faith / 100);
-  hset('bBoss','x',S.bossHP / S.bossMax);
+  // 数字与进度条用同一份夹紧后的值：否则脏值下会出现「条到头了、数字写着 999」
+  hset('vEnergy','t',clamp(S.energy));
+  hset('vFocus','t',clamp(S.focus));
+  hset('vFaith','t',clamp(S.faith));
+  hset('vKnow','t',clamp(S.know) + '%');
+  hset('bKnow','x',pct(S.know / 100));
+  hset('bEnergy','x',pct(S.energy / 100));
+  hset('bFocus','x',pct(S.focus / 100));
+  hset('bFaith','x',pct(S.faith / 100));
+  hset('bBoss','x',pct(S.bossHP / (S.bossMax || 100)));
   hset('hudHP','t',S.bossHP + ' / ' + S.bossMax);
   hset('hudRound','t','回合 ' + Math.min(S.round + 1, ROUNDS.length) + ' / ' + ROUNDS.length + (S.diff === 'hard' ? ' · 硬核' : ''));
   // 读屏用户也能听到资源数值
-  hset('pbEnergy','a',S.energy); hset('pbEnergy','vt',S.energy + ' / 100');
-  hset('pbFocus','a',S.focus); hset('pbFocus','vt',S.focus + ' / 100');
-  hset('pbFaith','a',S.faith); hset('pbFaith','vt',S.faith + ' / 100');
-  hset('pbKnow','a',S.know); hset('pbKnow','vt',S.know + ' / 100');
+  hset('pbEnergy','a',clamp(S.energy)); hset('pbEnergy','vt',clamp(S.energy) + ' / 100');
+  hset('pbFocus','a',clamp(S.focus)); hset('pbFocus','vt',clamp(S.focus) + ' / 100');
+  hset('pbFaith','a',clamp(S.faith)); hset('pbFaith','vt',clamp(S.faith) + ' / 100');
+  hset('pbKnow','a',clamp(S.know)); hset('pbKnow','vt',clamp(S.know) + ' / 100');
   hset('pbBoss','a',Math.round(100 * S.bossHP / (S.bossMax || 100))); hset('pbBoss','vt',S.bossHP + ' / ' + S.bossMax);
 
   hset('buffFlow','c','buff flow' + (S.focus >= 85 ? ' on' : ''));
