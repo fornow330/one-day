@@ -1076,6 +1076,11 @@ function clearToast(){
   el.textContent = '';
 }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+/* 动态名字外面再套一层「」时，名字自带的「」会套成三层：
+   「把「知道」变成「做到」」的血条清零了、「把「想做的事都换成了「等有空」」在脑子里放十秒」。
+   先脱掉内层，只留外面这一对。 */
+function qn(s){ return '「' + String(s == null ? '' : s).replace(/[「」]/g, '') + '」'; }
+function qb(s){ return '「<b>' + esc(String(s == null ? '' : s).replace(/[「」]/g, '')) + '</b>」'; }
 function qById(id){ for(var i=0;i<QUESTS.length;i++) if(QUESTS[i].id === id) return QUESTS[i]; return null; }
 /* 有些杠杆只在同一个时段出现一次：21:30 的「写 200 字复盘 / 摆好明天起跑姿势」、
    15:00 的「25 分钟深度投入 / 清空一次桌面」。同时选两张，无论怎么打都必有一张做不掉，
@@ -1627,7 +1632,7 @@ function buildRounds(){
     { time:'15:40', tag:'低谷',
       text:'你开始怀疑「<b>'+esc(gs)+'</b>」。进度看起来太小了，小到像没发生。',
       opts:[
-        {lb:'把「'+as+'」在脑子里放十秒，然后硬撑四十分钟'   /* lb 走 textContent，不能再 esc，否则双重转义 */, kind:'push', e:{energy:-18,boss:13,faith:10}, tags:['hard'],
+        {lb:'把' + qn(as) + '在脑子里放十秒，然后硬撑四十分钟'   /* lb 走 textContent，不能再 esc，否则双重转义 */, kind:'push', e:{energy:-18,boss:13,faith:10}, tags:['hard'],
          res:'恐惧比愿望更好用。你带着一点怒气，打掉了今天最难的那格血。'},
         {lb:'关掉电脑，睡二十分钟', kind:'rest', e:{energy:16,focus:6}, tags:[],
          res:'醒来时世界没变，但你重新能看清楚了。'},
@@ -2188,7 +2193,7 @@ function choose(opt){
   // 打空 BOSS 是整局最重要的一下，却只有血条变 0 和「已通关」灯，没有一句话
   else if(r.before.hp > 0 && S.bossHP <= 0){
     var leftR = ROUNDS.length - 1 - S.round;
-    toast('「' + ((S.boss && S.boss.name) || 'BOSS') + '」打空了'
+    toast(qn((S.boss && S.boss.name) || 'BOSS') + '打空了'
       + (leftR > 0 ? ' · 还剩 ' + leftR + ' 个回合，只记精力、信念与杠杆' : ' · 今天到此为止'), 3000, true);
   }
   else if(r.tagged.length) toast('杠杆完成 · ' + r.tagged[0] + (r.tagged.length>1 ? ' 等' : ''));
@@ -2284,7 +2289,7 @@ function computeResult(){
   var spGate = num((DIFFS[S.diff] || DIFFS.normal).sp, 28);
   if(S.bossHP === 0 && S.faith > 10 && S.energy >= spGate){
     grade = 'S+'; title = '今天通关了';
-    verdict = '「<b>' + esc(S.boss.name) + '</b>」的血条清零了。不是因为你今天特别有意志力，是因为你排对了顺序'
+    verdict = qb(S.boss.name) + '的血条清零了。不是因为你今天特别有意志力，是因为你排对了顺序'
       // 28~34 这段原先写「力气已经见了底」：这个游戏的「透支」线是 15，28 点的精力只是「不宽裕」，
       // 说成见底是夸大；而且这一段正好是刚过 S+ 线的区间，玩家会拿这句话当扣分理由去找原因
       + (S.energy >= 35 ? '，也留够了力气' : '，力气刚够用，再多耗一点就没了')
@@ -2297,12 +2302,12 @@ function computeResult(){
     title = '打通了，但把自己耗空了';
     // 只写「精力只剩 22」玩家不知道差多少：把这一档真正的门槛（随难度走）说出来，
     // 否则同一局在硬核里差 4 点、在日常里差 6 点，屏幕上却都只是一句「耗空了」
-    verdict = '「<b>' + esc(S.boss.name) + '</b>」是被你打掉了，只是收工时精力只剩 <b>' + S.energy + '</b>、专注只剩 <b>' + S.focus + '</b>'
+    verdict = qb(S.boss.name) + '是被你打掉了，只是收工时精力只剩 <b>' + S.energy + '</b>、专注只剩 <b>' + S.focus + '</b>'
       + '——S+ 要收工时精力不低于 <b>' + spGate + '</b>，差了 <b>' + (spGate - S.energy) + '</b> 点。'
       + '这一天是拿明天换来的。同样的活，明天试着用一半力气干完。';
   } else if(S.bossHP === 0){
     grade = 'A'; title = '打通了，但快撑不住了';
-    verdict = '「<b>' + esc(S.boss.name) + '</b>」是被你打掉了，可打到最后信念只剩 <b>' + S.faith + '</b>'
+    verdict = qb(S.boss.name) + '是被你打掉了，可打到最后信念只剩 <b>' + S.faith + '</b>'
       + '——S+ 要求信念高于 <b>10</b>。今天赢了这一局，却把明天提前借走了。赢法不对，比输了更贵。';
   } else if(S.faith <= 10){
     grade = 'D'; title = '忙了一整天，但没有一天';
@@ -2316,14 +2321,14 @@ function computeResult(){
     var knowGrade = (score >= 34) ? 'C' : 'D';
     if(progress < 8){                      // 那件事几乎没动过：不是「输入太多」，是压根没开始
       grade = knowGrade; title = '今天没有落地';
-      verdict = '「<b>' + esc(S.boss.name) + '</b>」几乎一点没动。今天不是被谁打断，是一直没真正开始——休息、回消息、等状态，都比它容易。明天不用做多，从「<b>' + esc(S.boss.first) + '</b>」开始，只做三分钟。';
+      verdict = qb(S.boss.name) + '几乎一点没动。今天不是被谁打断，是一直没真正开始——休息、回消息、等状态，都比它容易。明天不用做多，从「<b>' + esc(S.boss.first) + '</b>」开始，只做三分钟。';
     }else if(num(S.knowInputs,0) > 0){
       grade = knowGrade; title = '知道很多，做出来很少';
       verdict = '你今天输入了不少：攻略、方法、别人的经验。但「<b>' + esc(S.boss.name) + '</b>」' + moved + '——王阳明说得更狠：<b>知而不行，只是未知</b>。明天不要再看新东西，先把昨天知道的那一件做三分钟。';
     }else{
       // 知行也低，但整天没看过任何「攻略/方法」——那不是「输入太多」，是压根没上手，或者每次使劲都没稳住
       grade = knowGrade; title = '今天没有落地';
-      verdict = '「<b>' + esc(S.boss.name) + '</b>」' + moved + '，而知行也一路往下掉。今天并不是学得太多来不及做，是每次使劲都没能稳住——刷手机、躺着、等状态，每一样都比它轻松。明天不用计划，先把「<b>' + esc(S.boss.first) + '</b>」做三分钟。';
+      verdict = qb(S.boss.name) + moved + '，而知行也一路往下掉。今天并不是学得太多来不及做，是每次使劲都没能稳住——刷手机、躺着、等状态，每一样都比它轻松。明天不用计划，先把「<b>' + esc(S.boss.first) + '</b>」做三分钟。';
     }
   } else if(score >= 86){
     grade = 'S'; title = (S.identity && S.identity.title) || '今天的你';
