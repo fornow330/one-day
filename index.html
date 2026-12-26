@@ -2568,6 +2568,10 @@ $('againBtn').addEventListener('click', function(){
 $('resetBtn').addEventListener('click', function(){
   stepIdx = 0; picked = []; leverSel = [];
   resetPicks();
+  // 「回到开头，重新来过」就是不再要这一局：白天的中途快照必须一起删掉。
+  // 现在这条只在结算页出现（结算时已经 clearResume 过一次），所以看着没事；但只要哪天
+  // 这个按钮挪到白天去，刷新就会把「已经重新开始」的老一局原样接回来
+  clearResume();
   renderStep();
   show('screen-intro');   // 回开场页：难度只在这里能改，别让玩家开局后锁死
 });
