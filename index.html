@@ -1400,6 +1400,30 @@ function normalizeQuests(){
 /* ================= 历史记录 ================= */
 var HKEY = 'one_day_history_v2';
 var DKEY = 'one_day_days_v2';
+/* 「今天是怎么过的」存档清洗：续局与结算恢复两处都要，原来各抄一份（改一处就漏一处） */
+function cleanLog(arr){
+  var out = [];
+  if(!Array.isArray(arr)) return out;
+  for(var i=0; i<arr.length && i<15; i++){
+    var e = arr[i];
+    if(!e || typeof e !== 'object' || typeof e.lb !== 'string' || !e.lb) continue;
+    out[i] = {
+      t: (typeof e.t === 'string' ? e.t.slice(0, 8) : ''),
+      lb: e.lb.slice(0, 60),
+      kind: (typeof e.kind === 'string' ? e.kind : ''),
+      hp: num(e.hp, 0)
+    };
+  }
+  return out;
+}
+/* 难度按钮的显示必须跟实际难度走：开场页只在这里能改难度，按错了等于换了一个游戏 */
+function syncDiffButtons(diff){
+  for(var i=0;i<diffBtns.length;i++){
+    var on = diffBtns[i].getAttribute('data-d') === diff;
+    diffBtns[i].classList.toggle('on', on);
+    diffBtns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+}
 function loadDiff(){
   try{
     var v = localStorage.getItem(DIFKEY);
@@ -2985,28 +3009,14 @@ function tryRestoreResult(){
     S.round = Math.max(0, Math.min(14, Math.round(num(n.round, 14))));
     S.best = (n.best && typeof n.best.t === 'string' && typeof n.best.v === 'number' && isFinite(n.best.v)) ? {v:n.best.v, t:n.best.t} : null;
     S.worst = (n.worst && typeof n.worst.t === 'string' && typeof n.worst.v === 'number' && isFinite(n.worst.v)) ? {v:n.worst.v, t:n.worst.t} : null;
-    S.log = [];
-    if(Array.isArray(n.log)){
-      for(var li=0; li<n.log.length && li<15; li++){
-        var le = n.log[li];
-        if(!le || typeof le !== 'object' || typeof le.lb !== 'string' || !le.lb) continue;
-        S.log[li] = {t:(typeof le.t === 'string' ? le.t.slice(0,8) : ''), lb:le.lb.slice(0,60),
-                     kind:(typeof le.kind === 'string' ? le.kind : ''), hp:num(le.hp, 0)};
-      }
-    }
+    S.log = cleanLog(n.log);
     S.settled = n.settled;
     // 眉标连同算好的结果一起存：不恢复它，重渲染会拿已经含了今天的「最高分」再比一次
     S.resultKicker = (typeof n.resultKicker === 'string') ? n.resultKicker : '';
     S.resultSaved = true;
     S.lastDayNo = Math.max(1, Math.round(num(n.lastDayNo, 1)));
     S.phase = 'result';
-    try{
-      for(var di=0; di<diffBtns.length; di++){
-        var onD2 = diffBtns[di].getAttribute('data-d') === S.diff;
-        diffBtns[di].classList.toggle('on', onD2);
-        diffBtns[di].setAttribute('aria-pressed', onD2 ? 'true' : 'false');
-      }
-    }catch(e0){}
+    try{ syncDiffButtons(S.diff); }catch(e0){}
     show('screen-result');
     renderResult();
     return true;
@@ -3072,19 +3082,7 @@ function tryRestoreResult(){
     S.round = Math.max(0, Math.min(14, Math.round(num(n.round, 0))));
     // 结算页「今天是怎么过的」用的时间线：不恢复的话，刷新续局后前面几回合会凭空消失
     // （结算页只显示刷新之后的回合）。旧档没有这一项时留空数组，渲染层会整块隐藏
-    S.log = [];
-    if(Array.isArray(n.log)){
-      for(var li=0; li<n.log.length && li<15; li++){
-        var le = n.log[li];
-        if(!le || typeof le !== 'object' || typeof le.lb !== 'string' || !le.lb) continue;
-        S.log[li] = {
-          t: (typeof le.t === 'string' ? le.t.slice(0, 8) : ''),
-          lb: le.lb.slice(0, 60),
-          kind: (typeof le.kind === 'string' ? le.kind : ''),
-          hp: num(le.hp, 0)
-        };
-      }
-    }
+    S.log = cleanLog(n.log);
     // 结构不全的 best/worst 会让结算页显示出 undefined
     S.best = (n.best && typeof n.best.t === 'string' && typeof n.best.v === 'number' && isFinite(n.best.v)) ? {v:n.best.v, t:n.best.t} : null;
     S.worst = (n.worst && typeof n.worst.t === 'string' && typeof n.worst.v === 'number' && isFinite(n.worst.v)) ? {v:n.worst.v, t:n.worst.t} : null;
@@ -3115,13 +3113,7 @@ function tryRestoreResult(){
     _noDecayOnce = true;
     ROUNDS = buildRounds();
     // 难度按钮跟着快照走，避免日后回开场页时显示与实际不符
-    try{
-      for(var i=0;i<diffBtns.length;i++){
-        var onD = diffBtns[i].getAttribute('data-d') === S.diff;
-        diffBtns[i].classList.toggle('on', onD);
-        diffBtns[i].setAttribute('aria-pressed', onD ? 'true' : 'false');
-      }
-    }catch(e){}
+    try{ syncDiffButtons(S.diff); }catch(e){}
     // 把这次突发的决定交回给 renderRound（_ri 对齐当前回合即视为「本回合已定」）
     VIEW = nv ? {_ri:S.round, crisis:!!nv.crisis, tag:nv.tag, text:nv.text, opts:nv.opts} : null;
     // 恢复的是「已选完」的快照：这一回合的账已经记过，别再让 renderRound 收一次停机
