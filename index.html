@@ -875,7 +875,7 @@
         <span class="track th2" style="--t:78;--t2:32"><span class="fill know" id="bKnow" style="transform:scaleX(0.44)"></span></span>
       </div>
       <div class="bossbar" id="pbBoss" role="progressbar" aria-label="BOSS 剩余血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"
-           title="打空就是通关。结算时还有两笔，都要三张杠杆全中：先打掉血上限的 8%；若这时只剩最后一格（≤10%）且知行 ≥70，直接清零。评级 S+ 在打空之外还要求信念 >10、收工时精力 ≥28（硬核 ≥26）。每一步的伤害看专注（越满越狠）、知行三档（≥78 ×1.18 / ≤32 ×0.78）、杂念（每层 −10%），精力 ≤15 时 ×0.6">
+           title="打空就是通关。结算时还有两笔，都要三张杠杆全中：先打掉血上限的 8%；若这时只剩最后一格（≤10%）且知行 ≥70，直接清零。评级 S+ 在打空之外还要求信念 >10、收工时精力 ≥28（硬核 ≥27）；S 要求打空、信念 >10、得分 ≥92（硬核 ≥84）。每一步的伤害看专注（越满越狠）、知行三档（≥78 ×1.18 / ≤32 ×0.78）、杂念（每层 −10%），精力 ≤15 时 ×0.6">
         <div class="top"><span class="name" id="hudBoss">BOSS</span><span class="hp" id="hudHP">100 / 100</span></div>
         <span class="track"><span class="fill boss" id="bBoss" style="transform:scaleX(1.0)"></span></span>
       </div>
@@ -1074,12 +1074,15 @@ var CRISES = [
 ];
 
 var DIFFS = {
-  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:155, decay:4, cost:1.0,  dmg:3.2, sp:28},
+  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:155, decay:4, cost:1.0,  dmg:3.2, sp:28, sMin:92},
   // sp = 拿 S+ 要求的收工精力。这个数字不能凭感觉定，得按「同一套策略在两档里各拿多少 S+」校准：
   // 穷举 17 张杠杆的全部 680 种组合、用同一套「没劲就休息、其余打 BOSS/勾杠杆」的固定策略跑，
   // 收工精力分布两档几乎重合（中位都是 22），于是门槛差 2 点直接把结果翻了过来——
   // 26 时硬核 S+ 31.3%，而日常 28 只有 24.1%，「更难的档」反而更松。调成 27 后硬核 25%、日常 24.1%
-  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:215, decay:5, cost:1.10, dmg:4.4, sp:27}
+  // sMin = 拿 S 的分数线，同样按「两档各有多少局拿到」校准：穷举 680 种组合跑固定策略，
+  // 打空局的分数中位是日常 93 / 硬核 86——同一条 86 分线让日常 74% 都成 S、硬核只有 40%，
+  // 于是「S」在日常里等于白送。改成 92 / 84 后两档都落在 50% 上下（51.5% / 51.0%）
+  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:215, decay:5, cost:1.10, dmg:4.4, sp:27, sMin:84}
 };
 
 /* 难度按钮上的数字从 DIFFS 生成：以前是三处手抄（HTML 两处按钮 + 常量），
@@ -2545,6 +2548,7 @@ function computeResult(){
   // 同一条「别把自己掏空」的线若也照抄 28，相当于悄悄把硬核的 S+ 收窄成日常的三分之一
   // （实测同一套策略 80 局：日常 22.5% 拿 S+，硬核只有 7.5%；门槛 26 时两档都落在 21%~23%）
   var spGate = num((DIFFS[S.diff] || DIFFS.normal).sp, 28);
+  var sGate = num((DIFFS[S.diff] || DIFFS.normal).sMin, 92);
   if(S.bossHP === 0 && S.faith > 10 && S.energy >= spGate){
     grade = 'S+'; title = '今天通关了';
     verdict = qb(S.boss.name) + '的血条清零了。不是因为你今天特别有意志力，是因为你排对了顺序'
@@ -2554,15 +2558,20 @@ function computeResult(){
       + '：先打最硬的，剩下的时间才给别人。'
       + (finalBlow ? '最后一格是你用一整天的知行一致顶进去的——不是想通了才做，是做到了才想通。' : '这一天值得被复制。');
   } else if(S.bossHP === 0 && S.faith > 10){
-    // 打空了，但收工时自己也被掏空：分数可能还很高（进度满分），所以按分数给 S / A，
-    // 绝不给 S+——否则「一路挑最狠的那张」也能拿最好的评价，玩法就只剩一个答案
-    grade = (score >= 86) ? 'S' : 'A';
-    title = '打通了，但把自己耗空了';
-    // 只写「精力只剩 22」玩家不知道差多少：把这一档真正的门槛（随难度走）说出来，
-    // 否则同一局在硬核里差 4 点、在日常里差 6 点，屏幕上却都只是一句「耗空了」
-    verdict = qb(S.boss.name) + '是被你打掉了，只是收工时精力只剩 <b>' + S.energy + '</b>、专注只剩 <b>' + S.focus + '</b>'
-      + '——S+ 要收工时精力不低于 <b>' + spGate + '</b>，差了 <b>' + (spGate - S.energy) + '</b> 点。'
-      + '这一天是拿明天换来的。同样的活，明天试着用一半力气干完。';
+    // 打空了，但收工时自己也被掏空：绝不给 S+——否则「一路挑最狠的那张」也能拿最好的评价，
+    // 玩法就只剩一个答案。S 与 A 的分界是分数线（随难度走，见 DIFFS.sMin）。
+    // 原先这条线写死 86：穷举 680 种组合实测，日常打空局有 74% 过线（S 等于白送），硬核只有 40%
+    if(score >= sGate){
+      grade = 'S'; title = '打通了，只是把自己耗空';
+      verdict = qb(S.boss.name) + '被你打掉了，账也还算干净（<b>' + score + '</b> 分），只是收工时精力只剩 <b>' + S.energy
+        + '</b>、专注 <b>' + S.focus + '</b>——离 S+ 差 <b>' + (spGate - S.energy) + '</b> 点精力。'
+        + '这一天是拿明天换来的：同样的活，明天试着用一半力气干完。';
+    } else {
+      grade = 'A'; title = '打通了，但把自己耗空了';
+      verdict = qb(S.boss.name) + '是被你打掉了，只是收工时精力只剩 <b>' + S.energy + '</b>、专注只剩 <b>' + S.focus + '</b>'
+        + '，得分 <b>' + score + '</b> 也没到 S 的 <b>' + sGate + '</b>（杠杆、连击、知行，缺了哪一项？）。'
+        + '这一天是拿明天换来的。同样的活，明天试着用一半力气干完。';
+    }
   } else if(S.bossHP === 0){
     grade = 'A'; title = '打通了，但快撑不住了';
     verdict = qb(S.boss.name) + '是被你打掉了，可打到最后信念只剩 <b>' + S.faith + '</b>'
