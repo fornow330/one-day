@@ -104,6 +104,22 @@
   }
   .diff .dn{display:block;font-size:12.5px;font-weight:500;line-height:1.4}
   .diff .dd{display:block;font-family:var(--mono);font-size:9.5px;color:var(--dim);line-height:1.4;margin-top:2px}
+  /* 难度差异原先只写在按钮的 title 里：触屏没有 hover、读屏也不保证念 title，
+     手机上等于在看不见规则的情况下选难度。改成可展开的 <details>，不占常驻空间、点了才开 */
+  .diffmore{margin:-4px 0 var(--gap-m)}
+
+  .diffmore > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;
+    font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--dim);
+    padding:7px 2px;min-height:32px;-webkit-tap-highlight-color:transparent}
+  .diffmore > summary::-webkit-details-marker{display:none}
+  .diffmore > summary::before{content:'?';display:inline-flex;align-items:center;justify-content:center;
+    width:14px;height:14px;border-radius:50%;border:1px solid rgba(232,176,75,.45);color:var(--amber);font-size:9px;flex:0 0 auto}
+  .diffmore[open] > summary{color:var(--amber)}
+  .diffmore[open] > summary::before{content:'−'}
+  .diffmore > div{padding:2px 2px 4px;border-left:1px solid rgba(232,176,75,.22);margin-left:7px;padding-left:11px}
+  .diffmore p{margin:0 0 6px;font-size:11.5px;line-height:1.62;color:var(--dim)}
+  .diffmore p:last-child{margin-bottom:0}
+  .diffmore b{color:#cfc6b8;font-weight:500}
   .diff.on{border-color:rgba(232,176,75,.55);background:rgba(232,176,75,.09)}
   .diff.on .dn{color:var(--amber)}
 
@@ -438,6 +454,21 @@
   }
   /* 280 宽（折叠屏外屏）这类极窄屏：六步里第 1 步「下一步」底边 658px、超出 653px 屏高 5px，
      按钮掉到首屏外。只压这一档的字号与内边距，不动 320 以上任何数值 */
+  /* 280 宽 + 偏高的屏（折叠屏外屏竖用）：开场页文案压一档，
+     不然新加的难度说明会把「开始这一天」推到 653 之外 */
+  @media (max-width:300px) and (min-height:621px){
+    #screen-intro .brief{font-size:12.4px;line-height:1.55;margin:0 0 7px}
+    #screen-intro .sub{font-size:13px;line-height:1.55}
+    /* 三格并排时中间那格只有 ~78px，「07:20—22:40」被省略号截成「07:20—22…」——时间区间缺一半 */
+    #screen-intro .flow{flex-direction:column;gap:3px;margin:6px 0}
+    #screen-intro .flow div{display:flex;align-items:baseline;gap:8px;padding:4px 9px;border-radius:7px}
+    #screen-intro .flow span.k{flex:0 0 auto;margin-bottom:0;font-size:9px}
+    #screen-intro .flow span.v{font-size:12px}
+    .diffmore{margin:-8px 0 3px}
+    .diffmore > summary{min-height:22px;padding:2px;font-size:9.5px}
+    #screen-intro .title{margin:2px 0 2px}
+    #screen-intro .rule{margin:5px 0}
+  }
   @media (max-width:300px){
     #screen-setup .q{font-size:16px;margin:4px 0 2px;line-height:1.25}
     #screen-setup .hint{font-size:10.5px;margin-bottom:4px;line-height:1.5}
@@ -680,6 +711,9 @@
   @media (max-height:620px){
     #histBox.on{padding-top:4px;margin-bottom:2px}
     .flow{margin:6px 0}
+    /* 加了「两种难度差在哪」这一行后，320×480 上「开始这一天」被挤到 480 外 9px；把这一行压薄补回来 */
+    .diffmore{margin:-6px 0 6px}
+    .diffmore > summary{padding:2px 2px;min-height:22px;font-size:9.5px}
   }
   /* 横屏矮屏：副标题、说明、页脚各收一档 */
   @media (max-height:400px){
@@ -750,6 +784,13 @@
       </button>
     </div>
 
+    <details class="diffmore">
+      <summary>两种难度差在哪</summary>
+      <div>
+        <p><b>日常</b>：每回合专注 −4，精力消耗按原值，BOSS 血条 155。开局精力 60 / 专注 50 / 信念 35 / 知行 44。</p>
+        <p><b>硬核</b>：每回合专注 −5，精力消耗 ×1.1，开局四项全更低（精力 55 / 专注 46 / 信念 33 / 知行 38）。BOSS 血条 215，是日常的 1.39 倍，但每击也更重——折算下来有效血量约 49，和日常的 48 基本持平。<b>硬核的难不在血条，在开局更穷、专注掉得更快。</b></p>
+      </div>
+    </details>
     <button class="btn" id="startBtn">开始这一天</button>
     <p class="foot-note">灵感来自「人生即游戏」与「知行合一」 · <a href="https://github.com/fornow330/one-day" target="_blank" rel="noopener">GPL-3.0</a></p>
     <p class="foot-note disclaimer">个人非商业作品，仅作自我管理练习，不构成医疗、心理或投资建议；结果只存在你自己的浏览器里。文案由 AI 辅助创作。</p>
@@ -1142,8 +1183,14 @@ function toast(msg, dur, wrap){
   /* 六步页的底部按钮是吸底的，提示的固定 18px 会被它盖住，而按钮高度随字号/安全区变化（320 上 53px、412 上 65px），
      写死偏移必然有一档压住——每次弹之前按按钮真实位置算一次 */
   var st = $('screen-setup'), ft = $('setupFoot');
-  if(st && st.classList.contains('on') && ft && ft.getBoundingClientRect().height){
-    var gap = Math.max(0, window.innerHeight - ft.getBoundingClientRect().top);
+  var anchor = null;
+  if(st && st.classList.contains('on')) anchor = ft;
+  else {
+    var it = $('screen-intro');
+    if(it && it.classList.contains('on')) anchor = $('startBtn');   // 开场页同理：别压住「开始这一天」
+  }
+  if(anchor && anchor.getBoundingClientRect().height){
+    var gap = Math.max(0, window.innerHeight - anchor.getBoundingClientRect().top);
     el.style.bottom = (gap + 12) + 'px';
   } else {
     el.style.bottom = '';
@@ -2677,6 +2724,8 @@ for(var di=0; di<diffBtns.length; di++){
     S.diff = this.getAttribute('data-d');
     saveDiff(S.diff);
     beep(560,0.06,'sine',0.03);
+    // 难度差异的完整解释不塞进浮层：这段有 150 多字，弹出来是一整块琥珀色盖住半个屏幕。
+    // 改成难度行下面那个可展开的 <details>（触屏点得开、读屏念得到，且不会自己消失）
   });
 }
 /* 记住上次的难度：启动时还原按钮状态 */
