@@ -335,6 +335,9 @@
   .loglist li.k-drift i{background:var(--red)}
   .loglist li.k-know i{background:#8a857b}
   .loglist li.k-rest i,.loglist li.k-social i{background:#7fa88a}
+  /* 这一手打掉多少血：原来记了 hp 却从没画出来，等于白存一个字段 */
+  .loglist li em.d{flex:0 0 auto;margin-left:auto;font-style:normal;font-family:var(--mono);font-size:10px;color:var(--amber);letter-spacing:.02em}
+  .loglg{margin:0;padding:0 12px 10px;font-size:10.5px;line-height:1.65;color:#8a857b}
   .acts{display:flex;flex-direction:column;gap:8px}
   .quote{font-family:var(--serif);font-size:12px;color:#8e8578;line-height:1.7;margin:14px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.05)}
   .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:rgba(232,176,75,.95);color:#191308;font-size:12.5px;font-weight:500;padding:9px 16px;border-radius:30px;opacity:0;pointer-events:none;transition:opacity .25s ease, transform .25s ease;z-index:20;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis}
@@ -934,6 +937,7 @@
     <details class="logbox" id="logBox">
       <summary class="lh">今天是怎么过的<span id="logN"></span></summary>
       <ol class="loglist" id="resLog"></ol>
+      <p class="loglg">圆点：琥珀＝硬推一下 · 红＝走神 · 灰＝看攻略/想事 · 绿＝恢复；右侧 −N 是这一手对 BOSS 的伤害</p>
     </details>
     <div class="acts">
       <button class="btn" id="againBtn">再过一天（保留早上六个选择）</button>
@@ -2661,7 +2665,9 @@ function renderLog(){
     if(!it || !it.lb) continue;
     var k = it.kind || '';
     var cls = (k === 'push' || k === 'drift' || k === 'know' || k === 'rest' || k === 'social') ? ' class="k-' + k + '"' : '';
-    html += '<li' + cls + '><i></i><b>' + esc(it.t || '') + '</b><span>' + esc(it.lb) + '</span></li>';
+    var hpd = (typeof it.hp === 'number' && isFinite(it.hp)) ? Math.round(it.hp) : 0;
+    html += '<li' + cls + '><i></i><b>' + esc(it.t || '') + '</b><span>' + esc(it.lb) + '</span>'
+          + (hpd > 0 ? '<em class="d">−' + hpd + '</em>' : '') + '</li>';
     n++;
   }
   var cnt = $('logN');
