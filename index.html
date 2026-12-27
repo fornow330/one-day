@@ -1075,7 +1075,11 @@ var CRISES = [
 
 var DIFFS = {
   normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:155, decay:4, cost:1.0,  dmg:3.2, sp:28},
-  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:215, decay:5, cost:1.10, dmg:4.4, sp:26}
+  // sp = 拿 S+ 要求的收工精力。这个数字不能凭感觉定，得按「同一套策略在两档里各拿多少 S+」校准：
+  // 穷举 17 张杠杆的全部 680 种组合、用同一套「没劲就休息、其余打 BOSS/勾杠杆」的固定策略跑，
+  // 收工精力分布两档几乎重合（中位都是 22），于是门槛差 2 点直接把结果翻了过来——
+  // 26 时硬核 S+ 31.3%，而日常 28 只有 24.1%，「更难的档」反而更松。调成 27 后硬核 25%、日常 24.1%
+  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:215, decay:5, cost:1.10, dmg:4.4, sp:27}
 };
 
 /* 难度按钮上的数字从 DIFFS 生成：以前是三处手抄（HTML 两处按钮 + 常量），
