@@ -2597,7 +2597,9 @@ function computeResult(){
       grade = knowGrade; title = '今天没有落地';
       verdict = qb(S.boss.name) + moved + '，而知行也一路往下掉。今天并不是学得太多来不及做，是每次使劲都没能稳住——刷手机、躺着、等状态，每一样都比它轻松。明天不用计划，先把「<b>' + esc(S.boss.first) + '</b>」做三分钟。';
     }
-  } else if(score >= 86){
+  } else if(score >= Math.max(sGate, 86)){
+    // 没打空也可能拿 S（信念/杠杆/连击都满的一天），但这条路的线不能比「打空了」还松：
+    // 取 max(sGate, 86)，硬核的 84 在这里不会变成白送，日常的 92 也照旧生效
     grade = 'S'; title = (S.identity && S.identity.title) || '今天的你';
     // 分数够了不代表血条只剩最后一点：信念/杠杆/连击都满时，BOSS 还剩两成也可能拿 S。
     // 「只差最后一格」得按真实剩余量说，否则是在替玩家吹
