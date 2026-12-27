@@ -1457,6 +1457,14 @@ function saveHist(rec){
   }catch(e){}
 }
 var RKEY = 'one_day_resume_v1';
+// 结算页的快照：finish() 里会 clearResume()，刷新就只剩开场页——评分、评语、时间线全在内存里
+// 跟着页面一起没了。存一份，当天刷新回来还是那张结算页（跨天就丢掉，第二天该从开场页开始）
+var RESULT_KEY = 'one_day_result_v1';
+function todayStamp(){ return new Date().toDateString(); }
+function clearResultSnapshot(){ try{ localStorage.removeItem(RESULT_KEY); }catch(e){} }
+function saveResultSnapshot(){
+  try{ localStorage.setItem(RESULT_KEY, JSON.stringify({ver:1, day:todayStamp(), s:S})); }catch(e){}
+}
 var BKEY = 'one_day_best_v1';   // 历史最高分：历史只留 7 条，靠它才说得上「最好」
 function clearResume(){ try{ localStorage.removeItem(RKEY); }catch(e){} }
 /* 只把「正在进行的白天」存下来：切走应用被系统回收、刷新、误关标签页，
@@ -1480,6 +1488,27 @@ function saveResume(){
   }
   try{ localStorage.setItem(RKEY, JSON.stringify({ver:1, s:S, v:v, h:h})); }catch(e){}
 }
+/* 当天那张结算页的快照。校验走的是和续局同一套洁癖：任何一块不像样就整份丢掉，
+   宁可让玩家回开场页，也不要给他一张写着 undefined 的结算页 */
+function loadResultSnapshot(){
+  var raw = null;
+  try{ raw = localStorage.getItem(RESULT_KEY); }catch(e){ return null; }
+  if(!raw) return null;
+  var st = null;
+  try{ st = JSON.parse(raw); }catch(e){ clearResultSnapshot(); return null; }
+  if(!st || st.day !== todayStamp()){ clearResultSnapshot(); return null; }
+  var n = st.s;
+  if(!n || typeof n !== 'object' || !Array.isArray(n.quests) || !n.quests.length){ clearResultSnapshot(); return null; }
+  var se = n.settled;
+  if(!se || typeof se !== 'object' || typeof se.grade !== 'string' || typeof se.title !== 'string'
+     || typeof se.verdict !== 'string' || typeof se.score !== 'number' || !isFinite(se.score)){ clearResultSnapshot(); return null; }
+  if(!se.grade || !se.title){ clearResultSnapshot(); return null; }
+  var need = ['energy','focus','faith','know','bossHP','bossMax'];
+  for(var i=0;i<need.length;i++) if(typeof n[need[i]] !== 'number' || !isFinite(n[need[i]])){ clearResultSnapshot(); return null; }
+  if(n.bossMax <= 0 || n.bossHP < 0 || n.bossHP > n.bossMax){ clearResultSnapshot(); return null; }
+  return st;
+}
+
 function loadResume(){
   var raw = null;
   try{ raw = localStorage.getItem(RKEY); }catch(e){ return null; }
@@ -1690,6 +1719,7 @@ function resetPicks(){
   S.wake = null; S.identity = null; S.anti = null; S.goal = null; S.boss = null;
   S.quests = []; S.done = {};
   S.phase = 'idle'; S.settled = null; S.resultSaved = false; S.lastDayNo = 0;
+  clearResultSnapshot();
 }
 function advance(){
   stepIdx++;
@@ -1873,6 +1903,7 @@ var _noDecayOnce = false;   // 见 renderRound：续局重画同一回合时不�
 
 function startDay(){
   clearToast();         // 上一天/上一次开局的浮层不许跟到新的一天来
+  clearResultSnapshot();   // 新的一天开始了，上一张结算页不再恢复
   S.resultSaved = false;
   S.settled = null;
   // 新的一天不能继承续局的「豁免」标记（renderRound 提前 return 时不会清）
@@ -1890,6 +1921,7 @@ function startDay(){
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
   S.combo=0; S.maxCombo=0; S.noise=0; S.crashNext=false; S.crashed=0; S.knowInputs=0;
   S.done={}; S.round=0; S.best=null; S.worst=null; S.usedCrisis=[]; S.crisisMap={}; S.log=[];
+  S.resultKicker = '';   // 眉标属于上一局，不能带到下一局
 
   if(S.identity){
     var bb = (S.identity && S.identity.bonus) || {};
@@ -2425,6 +2457,9 @@ function finish(){
   }
   beep(520,0.5,'sine',0.05);
   show('screen-result');
+  // 结算页落到线上后才发现：手机浏览器一刷新（或切走被回收）就退回开场页，这一局的评价、
+  // 逐条复盘、累计第几局当场消失，历史里只剩一行。存一份当天快照，刷新回来还是这一页
+  try{ saveResultSnapshot(); }catch(e){}
 }
 
 function computeResult(){
@@ -2642,9 +2677,14 @@ function renderResult(){
   // 后者会在第 8 局之后把第 1 局掉出去，「最好」反而往下走。
   var prevBest = 0;
   try{ prevBest = getBestScore(); }catch(e){}
-  $('resKicker').textContent = '结算 · 累计第 ' + dayNo + ' 局'
-    + (R.score > prevBest ? (prevBest > 0 ? ' · 这是最好的一局' : '')
-      : (R.score === prevBest && prevBest > 0 ? ' · 追平最好成绩 ' + prevBest + ' 分' : ' · 最好 ' + prevBest + ' 分'));
+  // 这句话只算一次、连字一起存下：刷新恢复结算页时会再渲染一遍，那时最高分里已经含了今天，
+  // 同一个分数再比一次就成了「追平最好成绩 25 分」——追平的那个“最好”就是它自己
+  if(!S.resultKicker){
+    S.resultKicker = '结算 · 累计第 ' + dayNo + ' 局'
+      + (R.score > prevBest ? (prevBest > 0 ? ' · 这是最好的一局' : '')
+        : (R.score === prevBest && prevBest > 0 ? ' · 追平最好成绩 ' + prevBest + ' 分' : ' · 最好 ' + prevBest + ' 分'));
+  }
+  $('resKicker').textContent = S.resultKicker;
   // 每次都把「两者取大」写回去，而不是只在今天更好时才写：老档第一次进来时最高分是从历史
   // 兜底捞出来的，那时若今天成绩更差就一个字节也不写，等那天真掉出 7 条历史，最高分就没了。
   // 重渲染（S.resultSaved 已为真）时也幂等：max 不会把最高分写低
@@ -2904,10 +2944,82 @@ document.addEventListener('keydown', function(ev){
 if(window.requestIdleCallback) requestIdleCallback(renderHist, { timeout: 600 });
 else setTimeout(renderHist, 80);
 
+/* 当天已经结算过：刷新回来还是那张结算页（评分、评语、逐条复盘都在）。
+   跨天、或者存档不可信时什么都不做，照常从开场页开始 */
+function tryRestoreResult(){
+  var st = loadResultSnapshot();
+  if(!st) return false;
+  var n = st.s;
+  try{
+    if(!n.boss || typeof n.boss.name !== 'string' || typeof n.boss.first !== 'string') throw 0;
+    if(!n.anti || typeof n.anti.short !== 'string') throw 0;
+    var qs = [];
+    for(var i=0;i<n.quests.length;i++) if(typeof n.quests[i] === 'string' && qs.indexOf(n.quests[i]) < 0) qs.push(n.quests[i]);
+    if(!qs.length) throw 0;
+    ROUNDS = buildRounds();
+    S.diff = (n.diff === 'hard') ? 'hard' : 'normal';
+    S.energy = clamp(n.energy); S.focus = clamp(n.focus); S.faith = clamp(n.faith); S.know = clamp(n.know);
+    S.bossMax = n.bossMax; S.bossHP = n.bossHP;
+    S.combo = Math.max(0, num(n.combo, 0)); S.maxCombo = Math.max(0, num(n.maxCombo, 0));
+    S.noise = Math.max(0, num(n.noise, 0)); S.crashed = Math.max(0, num(n.crashed, 0));
+    S.knowInputs = Math.max(0, num(n.knowInputs, 0));
+    // 必须换回数组里的真对象：只塞 {name,first} 这种残件，紧接着点「再过一天」，
+    // 新的一天就带着它开局——身份的 bonus/passive 全没了（等于白拿身份不加属性）
+    S.boss = BOSSES[0];
+    for(var bi=0;bi<BOSSES.length;bi++) if(BOSSES[bi].name === n.boss.name){ S.boss = BOSSES[bi]; break; }
+    S.anti = ANTIS[0];
+    for(var ai=0;ai<ANTIS.length;ai++) if(ANTIS[ai].short === n.anti.short){ S.anti = ANTIS[ai]; break; }
+    S.goal = GOALS[0];
+    if(n.goal && typeof n.goal === 'object'){
+      for(var gi=0;gi<GOALS.length;gi++) if(GOALS[gi].t === n.goal.t || GOALS[gi].short === n.goal.short){ S.goal = GOALS[gi]; break; }
+    }
+    S.identity = null;
+    if(n.identity && typeof n.identity.title === 'string'){
+      for(var ii=0;ii<IDENTITIES.length;ii++) if(IDENTITIES[ii].title === n.identity.title){ S.identity = IDENTITIES[ii]; break; }
+    }
+    if(!S.identity && typeof n.identity === 'object' && n.identity && typeof n.identity.title === 'string'){
+      S.identity = IDENTITIES[0];   // 认不出就退回第一个身份，别在结算页写 undefined
+    }
+    S.quests = qs;
+    S.done = (n.done && typeof n.done === 'object') ? n.done : {};
+    S.round = Math.max(0, Math.min(14, Math.round(num(n.round, 14))));
+    S.best = (n.best && typeof n.best.t === 'string' && typeof n.best.v === 'number' && isFinite(n.best.v)) ? {v:n.best.v, t:n.best.t} : null;
+    S.worst = (n.worst && typeof n.worst.t === 'string' && typeof n.worst.v === 'number' && isFinite(n.worst.v)) ? {v:n.worst.v, t:n.worst.t} : null;
+    S.log = [];
+    if(Array.isArray(n.log)){
+      for(var li=0; li<n.log.length && li<15; li++){
+        var le = n.log[li];
+        if(!le || typeof le !== 'object' || typeof le.lb !== 'string' || !le.lb) continue;
+        S.log[li] = {t:(typeof le.t === 'string' ? le.t.slice(0,8) : ''), lb:le.lb.slice(0,60),
+                     kind:(typeof le.kind === 'string' ? le.kind : ''), hp:num(le.hp, 0)};
+      }
+    }
+    S.settled = n.settled;
+    // 眉标连同算好的结果一起存：不恢复它，重渲染会拿已经含了今天的「最高分」再比一次
+    S.resultKicker = (typeof n.resultKicker === 'string') ? n.resultKicker : '';
+    S.resultSaved = true;
+    S.lastDayNo = Math.max(1, Math.round(num(n.lastDayNo, 1)));
+    S.phase = 'result';
+    try{
+      for(var di=0; di<diffBtns.length; di++){
+        var onD2 = diffBtns[di].getAttribute('data-d') === S.diff;
+        diffBtns[di].classList.toggle('on', onD2);
+        diffBtns[di].setAttribute('aria-pressed', onD2 ? 'true' : 'false');
+      }
+    }catch(e0){}
+    show('screen-result');
+    renderResult();
+    return true;
+  }catch(e){
+    clearResultSnapshot();
+    return false;
+  }
+}
+
 /* 上次没打完就离开（切走被回收、刷新、误关）：直接回到那一回合 */
 (function tryResume(){
   var loaded = loadResume();
-  if(!loaded) return;
+  if(!loaded){ tryRestoreResult(); return; }
   var n = loaded.s, nv = loaded.v;
   try{
     S.diff = (n.diff === 'hard') ? 'hard' : 'normal';
