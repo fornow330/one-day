@@ -133,6 +133,10 @@
   .hist li span.d{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:#8a857b;width:34px}
   .hist li span.t{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hist li span.s{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:#8e8578}
+  /* 「上次说」：一行带昨天没做完的那张杠杆，接在三次历史下面，颜色比正文淡一档 */
+  .lastpact{font-size:11px;line-height:1.55;color:#9a938a;margin:6px 0 0;padding-left:8px;border-left:2px solid rgba(232,176,75,.35)}
+  .lastpact b{color:#d9ccae;font-weight:500}
+  .lastpact.off{display:none}
 
   /* ===== 按钮 ===== */
   .btn{
@@ -725,7 +729,12 @@
   #histBox{display:none}
   #histBox.on{display:block}
   @media (max-height:640px),(max-width:430px){
-    #histBox.on{align-items:center;gap:8px;display:flex;padding-top:6px;margin-bottom:6px}
+    /* 这一档把历史压成一行横排。加上「上次说」之后要允许换行，
+       否则那句契约会被当成第三个 flex 项挤在「累计 N 局」右边、只露出半句 */
+    #histBox.on{align-items:center;gap:8px;display:flex;flex-wrap:wrap;padding-top:6px;margin-bottom:6px}
+    /* 窄/矮屏只留一行：太长就省略，别为一句提醒多占两行的高度 */
+    #histBox .lastpact{flex:1 1 100%;margin:3px 0 0;padding-left:6px;font-size:10.5px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     #histBox .hh{margin:0;flex:0 0 auto}
     #histBox .hh span.a{display:none}
     #histBox .hh span.b{font-size:10px;white-space:nowrap}
@@ -803,6 +812,7 @@
     <div class="hist" id="histBox">
       <div class="hh"><span class="a">你最近的三次</span><span class="b" id="histDays">累计 1 局</span></div>
       <ul id="histList"></ul>
+      <p class="lastpact off" id="lastPact"></p>
     </div>
 
     <div class="diffrow" id="diffRow">
@@ -1483,6 +1493,9 @@ function getBestScore(){
 }
 function setBestScore(v){ try{ localStorage.setItem(BKEY, String(v)); }catch(e){} }
 function saveHist(rec){
+  // st：这一局是哪一天打的（toDateString，只有同一天才相等）；pk：结算时那句明天该做的事的纯文本。
+  // 老档没有这两个字段，读的时候一律当「更早的一局」处理，不猜
+  rec = rec && typeof rec === 'object' ? rec : {};
   try{
     var h = loadHist(); h.unshift(rec); h = h.slice(0,7);
     localStorage.setItem(HKEY, JSON.stringify(h));
@@ -1592,6 +1605,26 @@ function renderHist(){
          + '<span class="t">' + esc(r.boss || '—') + '</span><span class="s">' + (isFinite(sc) ? sc : '—') + '</span></li>';
   }
   $('histList').innerHTML = html;
+  renderLastPact(h);
+}
+/* 「上次说」：把上一局（不是今天那一局）结算时留下的那句契约，原样贴回开场页。
+   隔了一夜再打开，玩家能看到昨天答应自己的是哪一张，而不是从零开始再选一遍。
+   只读 st 与 pk 两个字段：老档没 st 时当成更早的一局照样能显示，没 pk 就整行不显。 */
+function renderLastPact(h){
+  var el = $('lastPact');
+  if(!el) return;
+  var today = todayStamp(), last = null;
+  for(var i=0;i<h.length;i++){
+    var r = h[i];
+    if(!r) continue;
+    if(typeof r.st === 'string' && r.st === today) continue;   // 今天已经打过的，不算「上次」
+    last = r; break;
+  }
+  if(!last || typeof last.pk !== 'string' || !last.pk){ el.className = 'lastpact off'; el.innerHTML = ''; return; }
+  var sc = Math.round(num(last.score, 0));
+  el.className = 'lastpact';
+  el.innerHTML = '上次（' + esc(last.date || '上一局') + (last.d === 'hard' ? ' · 硬核' : '')
+    + ' · ' + esc(last.grade || '—') + ' ' + (isFinite(sc) ? sc : '—') + ' 分）：<b>' + esc(last.pk) + '</b>';
 }
 
 /* ================= 六个选择 ================= */
@@ -1953,6 +1986,7 @@ function startDay(){
   S.bossMax=d.bossMax; S.bossHP=d.bossMax;
   S.combo=0; S.maxCombo=0; S.noise=0; S.crashNext=false; S.crashed=0; S.knowInputs=0;
   S.done={}; S.round=0; S.best=null; S.worst=null; S.usedCrisis=[]; S.crisisMap={}; S.log=[];
+  S.pactShort='';   // 上一局留下的「明天该做的」不能带进新的一天
   S.resultKicker = '';   // 眉标属于上一局，不能带到下一局
 
   if(S.identity){
@@ -2062,7 +2096,10 @@ function applyE(e, tags, kind, isWake){
     // 心流加成也必须用行动「前」的专注：HUD 的心流灯是按下按钮前就亮的（看的是当前专注），
     // 用行动后的专注会出现「灯亮着、却一点加成都没吃到」——push 自带 −4 专注，正好把 85 擦掉
     var ff = 0.20 + Math.pow(Math.max(0,before.f)/100, 1.5) * 1.55;
-    // 三档加成同样按 kb（行动前的知行）：用行动后的值会出现「灯没亮却吃到 ×1.18」
+    // 知行加成同样按 kb（行动前的知行）：用行动后的值会出现「灯没亮却吃到 ×1.18」
+    // 试过把中间 33~77 也改成直线（端点 0.78 / 1.18 不动）：实测硬核 S+ 从 16.0% 掉到 10.7%
+    // （硬核开局知行只有 38，中段值落在 33~54 那半边，直线给的是「低于 1」，等于悄悄削硬核），
+    // 而 sp 是整数、精力分布在一个点上堆着，调一格就从 8.7% 跳到 15.7%，补不平——先保持台阶
     if(kb >= 78) ff *= 1.18;
     else if(kb <= 32) ff *= 0.78;
     if(pid === 'knowdo' && kb >= 70) ff *= 1.10;
@@ -2672,6 +2709,11 @@ function renderResult(){
         : '有 <b>' + ts.length + '</b> 次机会（' + ts.join(' / ') + '）');
     }
     var html;
+    // 纯文本版的契约，存进历史：开场页「上次说」那一行要用的就是它
+    S.pactShort = (R.total <= 0) ? ''
+      : (!undone.length || R.doneN >= R.total) ? '三张杠杆全中'
+      : ('还剩 ' + undone.length + ' 张没动：' + undone.slice(0,2).map(function(q){ return '「' + q.t + '」'; }).join('')
+         + (undone.length > 2 ? ' 等' : ''));
     if(R.total <= 0){
       // 存档里杠杆全丢了的极端情况：别在这里抛错（外层虽然兜得住，但会变成白页那一套）
       html = '今天没有设置杠杆。明天开局选三张，让一天有个具体的落点。';
@@ -2710,7 +2752,8 @@ function renderResult(){
     dayNo = bumpDays(); S.resultSaved = true; S.lastDayNo = dayNo;
     var now = new Date();
     var date = (now.getMonth()+1) + '/' + now.getDate();
-    saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN, know:S.know, d:S.diff});
+    saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN,
+      know:S.know, d:S.diff, st:todayStamp(), pk:S.pactShort || ''});
   }
   // 结算眉标带一句「最好多少分」：一天一局，没有对比就看不出自己在往哪走。
   // 「最好」取的是只增不减的历史最高分（BKEY），不是历史那 7 条里的最大值——
