@@ -317,6 +317,12 @@
   .pact p{margin:0 0 5px;font-size:clamp(12.5px,3.5vw,13.5px);line-height:1.65;color:#e6ddcd}
   /* 行为画像：比上面三行轻一档，读作脚注而不是又一条契约 */
   .pact p.pactmix{color:var(--dim);font-size:clamp(11.8px,3.2vw,12.6px);margin-top:2px}
+  /* 契约是这一局唯一值得带走的东西：给它一个「复制」，别让人拿手指在屏幕上抠字 */
+  .pact .pactcopy{display:inline-block;margin:6px 0 0;padding:5px 10px;border:1px solid rgba(232,176,75,.32);
+    border-radius:8px;background:rgba(232,176,75,.06);color:var(--amber);font:500 11.5px/1.4 var(--sans);
+    letter-spacing:.04em;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .pact .pactcopy:active{background:rgba(232,176,75,.14)}
+  .pact .pactcopy[disabled]{opacity:.6;cursor:default}
   .pact p:last-child{margin-bottom:0}
   .pact b{color:var(--amber)}
   /* 「今天是怎么过的」：15 行时间线。只用来看，不进任何公式 */
@@ -966,6 +972,7 @@
       <p>一年后要的是：<b id="pGoal">—</b></p>
       <p id="pQuest">—</p>
       <p class="pactmix" id="pMix">—</p>
+      <button type="button" class="pactcopy" id="mixCopy">复制这段契约</button>
     </div>
     <details class="logbox" id="logBox">
       <summary class="lh">今天是怎么过的<span id="logN"></span></summary>
@@ -2997,6 +3004,69 @@ $('backBtn').addEventListener('click', function(){
   stepIdx--; beep(420,0.06,'sine',0.03); renderStep();
 });
 
+/* 契约是可以带走的：拼成一段纯文本给剪贴板。
+   文字全部取自页面上已经渲染好的节点，别另拼一套——两处各写一份，早晚会不一致 */
+function pactText(){
+  var g = (S.settled && S.settled.grade) || '—';
+  var sc = (S.settled && S.settled.score);
+  var d = new Date(), md = (d.getMonth()+1) + '/' + d.getDate();
+  var lines = ['《一天 · 早上六个选择》 ' + md + ' 结算：' + g + (typeof sc === 'number' ? ' ' + sc + ' 分' : '')];
+  var map = [['明天我只做一件事：', 'pFirst'], ['我不想变成：', 'pAnti'], ['一年后要的是：', 'pGoal']];
+  map.forEach(function(it){
+    var el = $(it[1]); if(el && el.textContent && el.textContent !== '—') lines.push(it[0] + el.textContent);
+  });
+  var q = $('pQuest');
+  if(q && q.textContent && q.textContent !== '—') lines.push(q.textContent);
+  var m = $('pMix');
+  if(m && m.textContent && m.textContent !== '—') lines.push(m.textContent);
+  /* 地址不写死，取当前页面的 origin+pathname：
+     托管在哪就给哪一个链接，开源版也不用为一个平台域名打补丁 */
+  try{
+    var u = location.origin + location.pathname;
+    if(location.origin && location.origin !== 'null' && /^https?:/.test(u)) lines.push('—— ' + u);
+  }catch(e){}
+
+  return lines.join('\n');
+}
+function copyPact(){
+  var txt = pactText(), btn = $('mixCopy');
+  /* 反馈期间不能把这颗按钮 disable 掉：一 disable，浏览器就把焦点从它身上拿走、落到 body，
+     这时候按一下 Enter（结算页的 Enter 是「再过一天」）会直接把复盘页翻过去，
+     刚复制的契约在手上一闪就没了。改成只改文案 + 时间锁，焦点留在原地 */
+  function done(ok){
+    if(!btn) return;
+    btn.textContent = ok ? '已复制' : '按住文字手动选一下';
+    _copyLock = performance.now() + (ok ? 1600 : 2600);
+    setTimeout(function(){ btn.textContent = '复制这段契约'; }, ok ? 1600 : 2600);
+    if(ok) toast('契约已复制，粘到备忘录里');
+  }
+  /* navigator.clipboard 在非 https 或旧 WebView 里是 undefined，而且被拒时是异步 reject：
+     两条路都要走一遍，别只写 promise 那条当兜底 */
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ done(true); }, function(){ done(fallbackCopy(txt)); });
+    return;
+  }
+  done(fallbackCopy(txt));
+}
+function fallbackCopy(txt){
+  try{
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:-1000px;left:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, txt.length);
+    var ok = document.execCommand && document.execCommand('copy');
+    document.body.removeChild(ta);
+    return !!ok;
+  }catch(e){ return false; }
+}
+var _copyLock = 0;
+$('mixCopy').addEventListener('click', function(){
+  if(performance.now() < _copyLock) return;   // 连点不重复复制、也不重复弹提示
+  copyPact();
+});
+
 $('againBtn').addEventListener('click', function(){
   if(performance.now() < (S.againLock || 0)) return;   // 双击会白开一局
   S.againLock = performance.now() + 400;
@@ -3035,7 +3105,7 @@ document.addEventListener('keydown', function(ev){
     var ae2 = document.activeElement;
     // 这几个按钮交给浏览器原生处理，别抢它们的默认动作：
     // 静音键尤其不能抢——在结算页按 Enter 想关声音，结果被当成「再过一天」直接开了新局
-    if(ae2 && (ae2.id === 'backBtn' || ae2.id === 'resetBtn' || ae2.id === 'muteBtn')) return;
+    if(ae2 && (ae2.id === 'backBtn' || ae2.id === 'resetBtn' || ae2.id === 'muteBtn' || ae2.id === 'mixCopy')) return;
     // 结算页新加的「今天是怎么过的」是个 <details>：焦点在它的 summary 上按 Enter 该展开/收起，
     // 不排除的话会被当成「再过一天」，一按就开了新的一天、复盘当场没了
     if(ae2 && ae2.closest && ae2.closest('summary')) return;
