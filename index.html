@@ -146,6 +146,10 @@
   .hist li span.d{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:#8a857b;width:34px}
   .hist li span.t{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hist li span.s{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:#8e8578}
+  /* 最近几局的分数条：只有一堆「A 86 分」的文字时，看不出是在往上还是往下 */
+  .spark{display:flex;align-items:flex-end;gap:3px;height:16px;margin-top:6px}
+  .spark i{flex:1 1 0;min-height:2px;border-radius:1px 1px 0 0;background:linear-gradient(180deg,rgba(232,176,75,.95),rgba(232,176,75,.35))}
+  .spark i.old{opacity:.45}
   /* 「上次说」：一行带昨天没做完的那张杠杆，接在三次历史下面，颜色比正文淡一档 */
   .lastpact{font-size:11px;line-height:1.55;color:#9a938a;margin:6px 0 0;padding-left:8px;border-left:2px solid rgba(232,176,75,.35)}
   .lastpact b{color:#d9ccae;font-weight:500}
@@ -543,6 +547,7 @@
     /* 极窄屏只留「累计 N 局 + 上次说」：三行记录在这里被折成横滑条，既挤掉「开始这一天」，
        信息又和「上次说」重复。要看全部记录请用 301px 以上宽度 */
     #histBox ul{display:none}
+    #histSpark{display:none}
     #screen-intro .flow{margin:4px 0;gap:2px}
     #screen-intro .flow div{padding:3px 8px}
     #screen-intro .flow span.v{font-size:11.5px}
@@ -864,6 +869,7 @@
     <div class="hist" id="histBox">
       <div class="hh"><span class="a">你最近的三次</span><span class="b" id="histDays">累计 1 局</span></div>
       <ul id="histList"></ul>
+      <div class="spark" id="histSpark" role="img" aria-label=""></div>
       <p class="lastpact off" id="lastPact"></p>
     </div>
 
@@ -1699,6 +1705,29 @@ function dayStreak(h){
   while(seen[start - n * one]) n++;
   return n;
 }
+/* 最近几局的分数条（左旧右新）。样本少于 3 局不画：两个点连趋势都算不上，只会占位置。
+   高度按 0–100 分折算，最低留 8% 免得 0 分那条看不见；读屏给 aria-label 报一串分数 */
+function renderSpark(h){
+  var el = $('histSpark');
+  if(!el) return;
+  var arr = [];
+  for(var i=0;i<h.length && arr.length<7;i++){
+    var r = h[i];
+    var sc = r ? num(r.score, NaN) : NaN;
+    if(isFinite(sc)) arr.push(Math.round(sc));
+  }
+  if(arr.length < 3){ el.innerHTML = ''; el.style.display = 'none'; el.setAttribute('aria-label',''); return; }
+  el.style.display = '';
+  var html = '';
+  for(var j=arr.length-1;j>=0;j--){   // 历史是新→旧，画成左→右
+    var v = Math.max(8, Math.min(100, arr[j]));
+    // 最新那一局（arr[0]，画在最右）给足亮度，旧的几根压暗——反了的话等于把今天标成过去
+    html += '<i' + (j > 0 ? ' class="old"' : '') + ' style="height:' + v + '%"></i>';
+  }
+  el.innerHTML = html;
+  el.setAttribute('aria-label', '最近 ' + arr.length + ' 局分数（左旧右新）：' + arr.slice().reverse().join('、') + ' 分');
+}
+
 function renderHist(){
   var h = loadHist();
   if(!h.length){ $('histBox').classList.remove('on'); return; }
@@ -1716,6 +1745,7 @@ function renderHist(){
          + '<span class="t">' + esc(r.boss || '—') + '</span><span class="s">' + (isFinite(sc) ? sc : '—') + '</span></li>';
   }
   $('histList').innerHTML = html;
+  renderSpark(h);
   renderLastPact(h);
 }
 /* 「上次说」：把上一局（不是今天那一局）结算时留下的那句契约，原样贴回开场页。
