@@ -961,6 +961,7 @@
       <div class="ph">明日契约</div>
       <p>明天我只做一件事：<b id="pFirst">—</b></p>
       <p>我不想变成：<b id="pAnti">—</b></p>
+      <p>一年后要的是：<b id="pGoal">—</b></p>
       <p id="pQuest">—</p>
     </div>
     <details class="logbox" id="logBox">
@@ -1676,8 +1677,10 @@ var STEPS = [
     opts: ANTIS.map(function(x){ return {lb:x.t, ds:'这一条，会在你撑不住的时候被想起'}; }),
     pick:function(i){ S.anti = ANTIS[i]; } },
   { title:'一年后，你怎么算赢？',
-    hint:'只写一个。写两个等于没写。',
-    opts: GOALS.map(function(x){ return {lb:x.t, ds:'胜利条件'}; }),
+    hint:'只写一个。写两个等于没写。它不加减数值，只决定开场那几句说的是谁、契约里「一年后」写什么。',
+    // 这一张原先每张卡下写着「胜利条件」，可真正决定胜负的是 BOSS 血条——那句是误导。
+    // 现在把实话说一次放在副标题里，卡片上不再重复六遍
+    opts: GOALS.map(function(x){ return {lb:x.t}; }),
     pick:function(i){ S.goal = GOALS[i]; } },
   { title:'这个月的 BOSS 是什么？',
     hint:'不是「变好」，是一件能打掉血的具体事。',
@@ -2738,6 +2741,8 @@ function renderResult(){
 
   $('pFirst').textContent = S.boss.first;
   $('pAnti').textContent = S.anti.short;
+  var gEl = $('pGoal');
+  if(gEl) gEl.textContent = (S.goal && (S.goal.short || S.goal.t)) || '还不清楚';
   // 开局第 6 步是「恰好选三张」（选不满三张不让开始），所以这里不能劝人「只留一张」「再加一张」。
   // 也不能劝人「挪到上午 / 挪到最前面」：17 张里有 8 张全天只在一个时段出现，
   // 「写 200 字复盘」「摆好明天起跑姿势」根本不在上午——那是句做不到的建议。
