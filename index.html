@@ -386,6 +386,9 @@
   /* 这一手打掉多少血：原来记了 hp 却从没画出来，等于白存一个字段 */
   .loglist li em.d{flex:0 0 auto;margin-left:auto;font-style:normal;font-family:var(--mono);font-size:10px;color:var(--amber);letter-spacing:.02em}
   .loglist li em.d.crit{color:#f4d79b;font-weight:600}
+  .loglist li u.cx{display:inline-block;margin-right:5px;padding:0 4px;border-radius:3px;vertical-align:1px;
+    font-style:normal;text-decoration:none;font-size:9.5px;line-height:1.5;color:#e8b04b;
+    border:1px solid rgba(232,176,75,.45);background:rgba(232,176,75,.08)}
   .loglg{margin:0;padding:0 12px 10px;font-size:10.5px;line-height:1.65;color:#8a857b}
   .acts{display:flex;flex-direction:column;gap:8px}
   .quote{font-family:var(--serif);font-size:12px;color:#8e8578;line-height:1.7;margin:14px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.05)}
@@ -1031,7 +1034,7 @@
     <details class="logbox" id="logBox">
       <summary class="lh">今天是怎么过的<span id="logN"></span></summary>
       <ol class="loglist" id="resLog"></ol>
-      <p class="loglg">圆点：琥珀＝硬推一下 · 红＝走神 · 灰＝看攻略/想事 · 绿＝恢复；右侧 −N 是这一手对 BOSS 的伤害</p>
+      <p class="loglg">圆点：琥珀＝硬推一下 · 红＝走神 · 灰＝看攻略/想事 · 绿＝恢复；「突发」是这一手被打断后才有的选项；右侧 −N 是这一手对 BOSS 的伤害，加粗的是重击</p>
     </details>
     <div class="acts">
       <button class="btn" id="againBtn">再过一天（保留早上六个选择）</button>
@@ -1532,7 +1535,9 @@ function cleanLog(arr){
       t: (typeof e.t === 'string' ? e.t.slice(0, 8) : ''),
       lb: e.lb.slice(0, 60),
       kind: (typeof e.kind === 'string' ? e.kind : ''),
-      hp: num(e.hp, 0)
+      hp: num(e.hp, 0),
+      // 白名单清洗很容易漏字段：漏了 c（是不是突发），刷新/续局后结算页的「突发」标记会整片消失
+      c: (e.c ? 1 : 0)
     };
   }
   return out;
@@ -2599,7 +2604,9 @@ function choose(opt){
   var dHP = r.before.hp - S.bossHP;
   // 记下这一回合选了什么：结算页的「今天怎么过的」要用（纯展示，不进任何公式）
   if(!Array.isArray(S.log)) S.log = [];
-  S.log[S.round] = {t:(ROUNDS[S.round] || {}).time || '', lb:opt.lb || '', kind:oKind, hp:dHP};
+  // 顺手记下这一回合是不是突发：结算页复盘时，玩家要知道「这手被突发逼出来的」
+  S.log[S.round] = {t:(ROUNDS[S.round] || {}).time || '', lb:opt.lb || '', kind:oKind, hp:dHP,
+                    c:(VIEW && VIEW.crisis) ? 1 : 0};
   var dE = S.energy - r.before.e, dF = S.focus - r.before.f, dA = S.faith - r.before.fa;
 
   var critHit = dHP > 0 && dHP >= (S.bossMax || 100) * 0.10;
@@ -3040,7 +3047,9 @@ function renderLog(){
     var cls = (k === 'push' || k === 'drift' || k === 'know' || k === 'rest' || k === 'social') ? ' class="k-' + k + '"' : '';
     var hpd = (typeof it.hp === 'number' && isFinite(it.hp)) ? Math.round(it.hp) : 0;
     var crit = hpd > 0 && hpd >= (S.bossMax || 100) * 0.10;
-    html += '<li' + cls + '><i></i><b>' + esc(it.t || '') + '</b><span>' + esc(it.lb) + '</span>'
+    // 突发那一手单独标一下：不标的话，复盘时看不出「这手是被人打断才这么选的」
+    var cx = it.c ? '<u class="cx">突发</u>' : '';
+    html += '<li' + cls + '><i></i><b>' + esc(it.t || '') + '</b><span>' + cx + esc(it.lb) + '</span>'
           + (hpd > 0 ? '<em class="d' + (crit ? ' crit' : '') + '">−' + hpd + '</em>' : '') + '</li>';
     n++;
   }
