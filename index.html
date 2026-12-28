@@ -486,7 +486,10 @@
   /* 280 宽 + 偏高的屏（折叠屏外屏竖用）：开场页文案压一档，
      不然新加的难度说明会把「开始这一天」推到 653 之外 */
   @media (max-width:300px) and (min-height:621px){
-    #screen-intro .brief{font-size:12.4px;line-height:1.55;margin:0 0 7px}
+    #screen-intro .brief{font-size:12.1px;line-height:1.46;margin:0 0 6px}
+    /* 最后这一句「点一下…规则显示在屏幕下方」在极窄屏占两整行；它说的是操作提示，
+       首屏放不下时宁可让它靠一次滚动，也别把「开始这一天」顶出去 */
+    #screen-intro .tapnote{display:none}
     #screen-intro .sub{font-size:13px;line-height:1.55}
     /* 三格并排时中间那格只有 ~78px，「07:20—22:40」被省略号截成「07:20—22…」——时间区间缺一半 */
     #screen-intro .flow{flex-direction:column;gap:3px;margin:6px 0}
@@ -497,6 +500,20 @@
     .diffmore > summary{min-height:22px;padding:2px;font-size:9.5px}
     #screen-intro .title{margin:2px 0 2px}
     #screen-intro .rule{margin:5px 0}
+    /* 打完三局之后，「最近三次」+「上次说」会把「开始这一天」推到 653 之外 60 多像素。
+       这一档只做减法：历史框不再写「你最近的三次」这个标签（下面本来就是三行记录），
+       三格流程条再压一格，难度按钮内边距收一档——合计省下 ~60px，按钮回到首屏 */
+    #histBox .hh span.a{display:none}
+    #histBox.on{padding-top:4px;margin-bottom:4px}
+    /* 极窄屏只留「累计 N 局 + 上次说」：三行记录在这里被折成横滑条，既挤掉「开始这一天」，
+       信息又和「上次说」重复。要看全部记录请用 301px 以上宽度 */
+    #histBox ul{display:none}
+    #screen-intro .flow{margin:4px 0;gap:2px}
+    #screen-intro .flow div{padding:3px 8px}
+    #screen-intro .flow span.v{font-size:11.5px}
+    #screen-intro .brief{margin-bottom:5px}
+    #screen-intro .diffrow .diff{padding:6px 8px}
+    #screen-intro .diffrow .dd{font-size:9.2px}
   }
   @media (max-width:300px){
     #screen-setup .q{font-size:16px;margin:4px 0 2px;line-height:1.25}
