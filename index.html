@@ -322,6 +322,14 @@
   /* ===== 结算 ===== */
   .grade-row{display:flex;align-items:flex-end;gap:14px;margin:4px 0 2px}
   .grade{font-family:var(--serif);font-size:clamp(56px,min(17vw,10.5vh),80px);line-height:.9;font-weight:900;color:var(--amber);letter-spacing:-.02em}
+  /* 评级配色：S+/S 金、A 绿、B 中灰、C/D 砖红——五个档原来全是同一种琥珀，
+     打完只觉得「差不多」，看不出这一局比上一局好还是差 */
+  .grade.g-splus{color:#ffe6a8;text-shadow:0 0 18px rgba(255,214,122,.45)}
+  .grade.g-s{color:#f4d08a}
+  .grade.g-a{color:#a8cf8b}
+  .grade.g-b{color:#cfc6b8}
+  .grade.g-c{color:#e0a06b}
+  .grade.g-d{color:#c87a68}
   .grade-sub{padding-bottom:4px;min-width:0}
   .grade-sub span.t1{display:block;font-family:var(--serif);font-size:clamp(17px,4.6vw,20px);font-weight:700;line-height:1.3}
   .grade-sub span.t2{display:block;font-size:11.5px;color:var(--dim);font-family:var(--mono);letter-spacing:.08em;margin-top:2px}
@@ -2668,7 +2676,7 @@ function finish(){
       if(!S.settled) S.settled = {grade:'—', title:'这一天结束了',
         verdict:'结算时出了一点问题，这一局没能完整记账。点下面的按钮再来一天就好。',
         score:0, total:3, doneN:0, progress:0, knowTxt:'—'};
-      $('resGrade').textContent = S.settled.grade;
+      setGrade(S.settled.grade);
       $('resTitle').textContent = S.settled.title;
       $('resVerdict').textContent = S.settled.verdict;
     }catch(e2){}
@@ -2818,12 +2826,30 @@ function computeResult(){
           progress:progress, questDmg:questDmg, finalBlow:finalBlow, knowTxt:knowTxt};
 }
 
+/* 评级配色只认五个档，其它（含兜底的「—」）不给类，回到默认琥珀 */
+function gradeClass(g){
+  g = String(g || '').toUpperCase();
+  if(g === 'S+') return 'g-splus';
+  if(g === 'S') return 'g-s';
+  if(g === 'A') return 'g-a';
+  if(g === 'B') return 'g-b';
+  if(g === 'C') return 'g-c';
+  if(g === 'D') return 'g-d';
+  return '';
+}
+function setGrade(g){
+  var el = $('resGrade');
+  if(!el) return;
+  el.textContent = g;
+  el.className = 'grade' + (gradeClass(g) ? ' ' + gradeClass(g) : '');
+}
+
 function renderResult(){
   // 结算数据只算一次：重复调用不会再把 BOSS 多扣一遍血，也不会重复记账
   if(!S.settled) S.settled = computeResult();
   var R = S.settled;
 
-  $('resGrade').textContent = R.grade;
+  setGrade(R.grade);
   $('resTitle').textContent = R.title;
   $('resScore').textContent = ((DIFFS[S.diff] || DIFFS.normal).label) + ' · 得分 ' + R.score + ' / 100'
     + (S.bossHP === 0 ? ' · 通关' : '');
