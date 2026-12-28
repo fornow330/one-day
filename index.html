@@ -932,6 +932,7 @@
     <div class="notes">
       <div class="note"><span class="k">最佳一步</span><span class="v" id="resBest">—</span></div>
       <div class="note"><span class="k">最贵让步</span><span class="v" id="resWorst">—</span></div>
+      <div class="note" id="resVsRow"><span class="k">和最近比</span><span class="v" id="resVs">—</span></div>
     </div>
     <div class="stats">
       <div class="stat"><span class="k">BOSS 进度</span><span class="v" id="sBoss">0<small>%</small></span></div>
@@ -1988,6 +1989,7 @@ function startDay(){
   S.done={}; S.round=0; S.best=null; S.worst=null; S.usedCrisis=[]; S.crisisMap={}; S.log=[];
   S.pactShort='';   // 上一局留下的「明天该做的」不能带进新的一天
   S.resultKicker = '';   // 眉标属于上一局，不能带到下一局
+  S.resultVs = undefined; // 「和最近比」也一样：undefined 表示「还没算」，空串表示「算过、没有可比的」
 
   if(S.identity){
     var bb = (S.identity && S.identity.bonus) || {};
@@ -2684,6 +2686,30 @@ function renderResult(){
   $('sCombo').innerHTML = S.maxCombo + '<small>连</small>';
   $('sFaith').textContent = S.faith;          // 评分里信念占 16%，结算页得看得见
   // 只把「真正有正收益」的那一步算作最佳；全是走神的一天不该被夸
+  // 纵向对照：今天这一局，和你之前那几局（不含今天）的均分比。
+  // 只看分数、不比档位——档位还挂着「有没有打空」，跨档位比分数才是同一条尺子。
+  // 和眉标一样只算一次、连字一起存：刷新恢复结算页时历史里已经含了今天，再算一次会把自己算进平均值
+  if(typeof S.resultVs !== 'string'){
+    var hv = loadHist(), nowS = todayStamp(), prevSc = [];
+    for(var hi=0; hi<hv.length; hi++){
+      var hr = hv[hi];
+      if(!hr || typeof hr.score !== 'number' || !isFinite(hr.score)) continue;
+      if(typeof hr.st === 'string' && hr.st === nowS) continue;   // 今天这条不算「最近」
+      prevSc.push(hr.score);
+    }
+    if(prevSc.length){
+      var sum = 0;
+      for(var si=0; si<prevSc.length; si++) sum += prevSc[si];
+      var avg = sum / prevSc.length, dt = R.score - avg;
+      S.resultVs = '最近 ' + prevSc.length + ' 局均分 ' + Math.round(avg) + '，今天'
+        + (dt >= 2 ? '<b>高 ' + Math.round(dt) + '</b> 分' : (dt <= -2 ? '<b>低 ' + Math.round(-dt) + '</b> 分' : '基本持平'));
+    }else S.resultVs = '';      // 第一次玩：这一行整行不显示，别写「最近 0 局」
+  }
+  var vsEl = $('resVs');
+  if(vsEl){
+    if(S.resultVs){ vsEl.innerHTML = S.resultVs; }
+    var vsRow = $('resVsRow'); if(vsRow) vsRow.style.display = S.resultVs ? '' : 'none';
+  }
   $('resBest').innerHTML = (S.best && S.best.v > 0 && S.best.t) ? '<b>' + esc(S.best.t) + '</b>' : '今天没有一步是往前推的。';
   $('resWorst').innerHTML = S.worst ? '<b>' + esc(S.worst.t) + '</b>' : '没有明显让步——这是好事。';
   $('resKnow').textContent = R.knowTxt;
@@ -3072,6 +3098,7 @@ function tryRestoreResult(){
     S.settled = n.settled;
     // 眉标连同算好的结果一起存：不恢复它，重渲染会拿已经含了今天的「最高分」再比一次
     S.resultKicker = (typeof n.resultKicker === 'string') ? n.resultKicker : '';
+    S.resultVs = (typeof n.resultVs === 'string') ? n.resultVs : '';   // 同行对照那句，恢复时不重算
     S.resultSaved = true;
     S.lastDayNo = Math.max(1, Math.round(num(n.lastDayNo, 1)));
     S.phase = 'result';
