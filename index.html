@@ -2690,18 +2690,23 @@ function renderResult(){
   // 只看分数、不比档位——档位还挂着「有没有打空」，跨档位比分数才是同一条尺子。
   // 和眉标一样只算一次、连字一起存：刷新恢复结算页时历史里已经含了今天，再算一次会把自己算进平均值
   if(typeof S.resultVs !== 'string'){
-    var hv = loadHist(), nowS = todayStamp(), prevSc = [];
+    // 只剔掉这一局自己那一条，别的全算（含今天更早打的几局：一天打三局的人，
+    // 前两局正是他最该对照的基线）。识别「自己」不用序号猜，按内容认：
+    // 块在本局写进历史之前跑，正常根本不会有；只有重渲染时才可能撞上自己，按「今天 + 同分」剔除一条
+    var hv = loadHist(), nowS = todayStamp(), prevSc = [], droppedSelf = false;
     for(var hi=0; hi<hv.length; hi++){
       var hr = hv[hi];
       if(!hr || typeof hr.score !== 'number' || !isFinite(hr.score)) continue;
-      if(typeof hr.st === 'string' && hr.st === nowS) continue;   // 今天这条不算「最近」
+      if(!droppedSelf && hr.score === R.score && typeof hr.st === 'string' && hr.st === nowS){
+        droppedSelf = true; continue;
+      }
       prevSc.push(hr.score);
     }
     if(prevSc.length){
       var sum = 0;
       for(var si=0; si<prevSc.length; si++) sum += prevSc[si];
       var avg = sum / prevSc.length, dt = R.score - avg;
-      S.resultVs = '最近 ' + prevSc.length + ' 局均分 ' + Math.round(avg) + '，今天'
+      S.resultVs = '最近 ' + prevSc.length + ' 局均分 ' + Math.round(avg) + '，这一局'
         + (dt >= 2 ? '<b>高 ' + Math.round(dt) + '</b> 分' : (dt <= -2 ? '<b>低 ' + Math.round(-dt) + '</b> 分' : '基本持平'));
     }else S.resultVs = '';      // 第一次玩：这一行整行不显示，别写「最近 0 局」
   }
