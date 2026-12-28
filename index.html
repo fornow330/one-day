@@ -1344,10 +1344,30 @@ function questClash(){
 function questSlotView(){
   return questSlots().times;
 }
+/* 突发卡上有几张选项也挂着杠杆标签（「先给一个能看的版本」算 ship、「约一个具体时间回电」算 no/msg …）。
+   于是「只在 18:30 两次机会」这种说法就是假的：突发落在 14:00 时，那个选项也能把它勾掉。
+   这不是 bug（多给一次机会是好事），但卡面不能把时段说成唯一来源——这里把这类杠杆标出来，
+   文案补一句「突发里也可能补一次」。哪几个 id 会出现在突发里，从 CRISES 里现扫，不手写清单。 */
+var _crisisTagCache = null;
+function crisisTagIds(){
+  if(_crisisTagCache) return _crisisTagCache;
+  var set = {}, i, j, k;
+  for(i=0;i<CRISES.length;i++){
+    var os = (CRISES[i] && CRISES[i].opts) || [];
+    for(j=0;j<os.length;j++){
+      var tg = os[j].tags || [];
+      for(k=0;k<tg.length;k++) set[tg[k]] = 1;
+    }
+  }
+  _crisisTagCache = set;
+  return set;
+}
 function slotText(id){
   var m = questSlotView(), ts = m[id] || [];
   if(!ts.length) return '';
-  return ts.length === 1 ? ('只在 ' + ts[0] + ' 一次') : (ts.length + ' 次机会');
+  var base = ts.length === 1 ? ('只在 ' + ts[0] + ' 一次') : (ts.length + ' 次机会');
+  if(crisisTagIds()[id]) base += ' · 突发里也可能补一次';
+  return base;
 }
 /* 突发会把 11:30 / 14:00 / 17:20 这三个回合整张换掉，连杠杆标签一起换掉。
    「说清我在做什么」(msg) 与「先做最难的那一件」(first) 的第三次机会正好落在 17:20：
