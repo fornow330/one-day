@@ -286,6 +286,8 @@
   .chip.up{color:#a8cf8b;border-color:rgba(127,176,105,.35)}
   .chip.dn{color:#e08a6b;border-color:rgba(217,96,59,.35)}
   .chip.tag{color:var(--amber);border-color:rgba(232,176,75,.4);background:rgba(232,176,75,.07)}
+  /* 单回合打掉 BOSS 两成血以上：值得单独标一下，不然玩家只看到一串 -8 -11 */
+  .chip.crit{color:#f4d79b;border-color:rgba(232,176,75,.6);background:rgba(232,176,75,.15)}
 
   /* ===== 杠杆清单 ===== */
   .quests{margin:var(--gap-m) 0 0;border-top:1px solid rgba(255,255,255,.05);padding-top:9px}
@@ -362,6 +364,7 @@
   .loglist li.k-rest i,.loglist li.k-social i{background:#7fa88a}
   /* 这一手打掉多少血：原来记了 hp 却从没画出来，等于白存一个字段 */
   .loglist li em.d{flex:0 0 auto;margin-left:auto;font-style:normal;font-family:var(--mono);font-size:10px;color:var(--amber);letter-spacing:.02em}
+  .loglist li em.d.crit{color:#f4d79b;font-weight:600}
   .loglg{margin:0;padding:0 12px 10px;font-size:10.5px;line-height:1.65;color:#8a857b}
   .acts{display:flex;flex-direction:column;gap:8px}
   .quote{font-family:var(--serif);font-size:12px;color:#8e8578;line-height:1.7;margin:14px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.05)}
@@ -2552,6 +2555,9 @@ function choose(opt){
   var dE = S.energy - r.before.e, dF = S.focus - r.before.f, dA = S.faith - r.before.fa;
 
   if(dHP > 0) d += '<span class="chip up">BOSS −' + dHP + '</span>';
+  // 一回合掉一成以上血算重击：平时一击多在 2%~6%（155 血一排下来 p90 才 8），
+  // 门槛给 0.10（日常 15.5 / 硬核 21.5）——再高就只有开局那一记「一上来就硬推」会亮
+  if(dHP > 0 && dHP >= (S.bossMax || 100) * 0.10) d += '<span class="chip crit">重击</span>';
   if(dHP === 0 && oe.boss && S.bossHP <= 0) d += '<span class="chip tag">BOSS 已清空</span>';
   if(dE) d += '<span class="chip ' + (dE>0?'up':'dn') + '">精力 ' + sgn(dE) + '</span>';
   if(dF) d += '<span class="chip ' + (dF>0?'up':'dn') + '">专注 ' + sgn(dF) + '</span>';
@@ -2933,8 +2939,9 @@ function renderLog(){
     var k = it.kind || '';
     var cls = (k === 'push' || k === 'drift' || k === 'know' || k === 'rest' || k === 'social') ? ' class="k-' + k + '"' : '';
     var hpd = (typeof it.hp === 'number' && isFinite(it.hp)) ? Math.round(it.hp) : 0;
+    var crit = hpd > 0 && hpd >= (S.bossMax || 100) * 0.10;
     html += '<li' + cls + '><i></i><b>' + esc(it.t || '') + '</b><span>' + esc(it.lb) + '</span>'
-          + (hpd > 0 ? '<em class="d">−' + hpd + '</em>' : '') + '</li>';
+          + (hpd > 0 ? '<em class="d' + (crit ? ' crit' : '') + '">−' + hpd + '</em>' : '') + '</li>';
     n++;
   }
   var cnt = $('logN');
