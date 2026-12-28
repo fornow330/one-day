@@ -1644,11 +1644,33 @@ function loadResume(){
   return {s:n, v:v, h:h};
 }
 
+/* 连续多少天：历史只留 7 条，所以最多数到 7 天——够用来显示「连续 4 天」这种，不假装能数一个月。
+   只认 st（toDateString 的串），老档没有 st 的一律跳过：宁可少数一天，也别报一个假的坚持。
+   今天还没打时，从昨天往回数，早上打开页面仍然看得到昨天为止的连续天数。 */
+function dayStreak(h){
+  var seen = {}, i, d;
+  for(i=0;i<h.length;i++){
+    var st = h[i] && h[i].st;
+    if(typeof st !== 'string' || !st) continue;
+    d = new Date(st);
+    if(isNaN(d.getTime())) continue;
+    seen[new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()] = 1;
+  }
+  var one = 86400000, now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  var start = seen[t0] ? t0 : (seen[t0 - one] ? t0 - one : 0);
+  if(!start) return 0;
+  var n = 0;
+  while(seen[start - n * one]) n++;
+  return n;
+}
 function renderHist(){
   var h = loadHist();
   if(!h.length){ $('histBox').classList.remove('on'); return; }
   $('histBox').classList.add('on');
-  $('histDays').textContent = '累计 ' + Math.max(1, getDays(), h.length) + ' 局';   // 计数器被单独清掉时，至少不少于已有记录数
+  // 计数器被单独清掉时，至少不少于已有记录数；连续天数从历史里的日期算，2 天起才值得写
+  var sk = dayStreak(h);
+  $('histDays').textContent = '累计 ' + Math.max(1, getDays(), h.length) + ' 局'
+    + (sk >= 2 ? ' · 连续 ' + sk + ' 天' : '');
   var html = '';
   for(var i=0;i<Math.min(h.length,3);i++){
     var r = h[i];
