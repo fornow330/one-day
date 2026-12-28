@@ -2846,8 +2846,20 @@ function renderResult(){
     });
     var parts = [];
     ['push','drift','know','rest','social'].forEach(function(k){ if(cnt[k]) parts.push(mk[k] + ' ' + cnt[k]); });
-    mixEl.textContent = any ? ('这一局：' + parts.join(' · ') + '。') : '';
-    mixEl.style.display = any ? '' : 'none';
+    // 伤害侧的一句话：只报「最狠一下」和重击次数。重击门槛和结果条/时间线同一把尺子
+    // （单回合 ≥ 血上限 10%），三处必须一致，否则玩家会看到「标了重击，统计里没有」
+    var hitMax = 0, critN = 0, lim = (S.bossMax || 100) * 0.10;
+    (Array.isArray(S.log) ? S.log : []).forEach(function(it){
+      var hp = (it && typeof it.hp === 'number' && isFinite(it.hp)) ? Math.round(it.hp) : 0;
+      if(hp <= 0) return;
+      if(hp > hitMax) hitMax = hp;
+      if(hp >= lim) critN++;
+    });
+    var dmgTxt = hitMax > 0
+      ? ('对 BOSS 最狠一下 −' + hitMax + (critN ? '，重击 ' + critN + ' 次' : '') + '。')
+      : '';
+    mixEl.textContent = (any || dmgTxt) ? ('这一局：' + (any ? parts.join(' · ') + '。' : '') + dmgTxt) : '';
+    mixEl.style.display = (any || dmgTxt) ? '' : 'none';
   }
   $('pAnti').textContent = S.anti.short;
   var gEl = $('pGoal');
