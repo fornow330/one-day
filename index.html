@@ -3201,6 +3201,27 @@ $('bakOut').addEventListener('click', function(){
   }
   done(fallbackCopy(txt));
 });
+/* ===== 两个标签页同时开着的时候 =====
+   localStorage 没有锁：两个标签页各持一份内存里的 S，各自的存档只会写自己那一份，
+   后写的把先写的整条盖掉。这里不做合并（中途回合状态合并必错），只做两件老实的事：
+   ① 别的标签页改了历史/最高分，这边若停在开场页就重新渲染一遍，避免看到过期数字；
+   ② 白天/结算页发现别人也在动同一份进度，提醒一句「两边各存一份」，让人自己选留哪边。 */
+// 初值必须是「很久以前」：写 0 的话，页面刚打开的头 20 秒内 now-0 仍然 <20000，
+// 第一次提醒会被自己的节流条件吃掉（实测就是这样，一开局永远收不到提示）
+var _tabWarnAt = -1e9;
+window.addEventListener('storage', function(e){
+  if(!e || !e.key) return;
+  if(e.key === HKEY || e.key === BKEY || e.key === DKEY){
+    if(S.phase === 'idle' && $('screen-intro') && $('screen-intro').classList.contains('on')) renderHist();
+    return;
+  }
+  if(e.key !== RKEY) return;
+  if(!(S.phase === 'pick' || S.phase === 'settle')) return;
+  var now = performance.now();
+  if(now - _tabWarnAt < 20000) return;      // 同一份进度会被反复写，20 秒内只说一次
+  _tabWarnAt = now;
+  toast('另一个标签页也在玩这一天：两边各存一份，最后写的会盖掉另一边', 4200, true);
+});
 $('bakInBtn').addEventListener('click', function(){
   bakImport($('bakIn') ? $('bakIn').value : '');
 });
