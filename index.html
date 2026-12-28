@@ -254,6 +254,15 @@
   .bossbar .name{font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:72%}
   .bossbar .hp{font-family:var(--mono);font-size:10.5px;color:var(--red)}
   .fill.boss{background:linear-gradient(90deg,#8f3320,#d9603b)}
+  /* 伤害数字从血条上浮一下：只有 chip 和血条变短，手指还停在按钮上，
+     很难看出「刚才掉了多少」。纯 transform + opacity，不重排 */
+  .bossbar{position:relative}
+  .hitnum{position:absolute;right:5px;bottom:-2px;font-family:var(--mono);font-size:11px;font-weight:600;line-height:1;
+    letter-spacing:.02em;color:#f4c4ae;text-shadow:0 0 5px rgba(0,0,0,.98);pointer-events:none;opacity:0;will-change:transform,opacity}
+  .hitnum.on{animation:hitup .72s cubic-bezier(.2,.7,.3,1) both}
+  .hitnum.crit{color:#f4d79b;font-size:13.5px}
+  @keyframes hitup{0%{opacity:0;transform:translateY(2px)}20%{opacity:1;transform:translateY(0)}
+    100%{opacity:0;transform:translateY(-5px)}}
   .buffs{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:7px}
   .buffs.none{margin-top:0}   /* 一个 buff 都没亮时不留 7px 空缝（:empty 在这里永远不成立）*/
   .buff{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;padding:2px 8px;border-radius:20px;display:none;flex:0 0 auto;white-space:nowrap;line-height:1.5}
@@ -423,6 +432,7 @@
     .opt,.btn,.diff{transition:none}
     .res{animation:none}
     .toast{transition:none}
+    .hitnum.on{animation:none;opacity:1}
   }
   @media (max-height:720px){
     .verdict{margin:8px 0;font-size:13px;line-height:1.6}
@@ -2554,10 +2564,12 @@ function choose(opt){
   S.log[S.round] = {t:(ROUNDS[S.round] || {}).time || '', lb:opt.lb || '', kind:oKind, hp:dHP};
   var dE = S.energy - r.before.e, dF = S.focus - r.before.f, dA = S.faith - r.before.fa;
 
+  var critHit = dHP > 0 && dHP >= (S.bossMax || 100) * 0.10;
   if(dHP > 0) d += '<span class="chip up">BOSS −' + dHP + '</span>';
   // 一回合掉一成以上血算重击：平时一击多在 2%~6%（155 血一排下来 p90 才 8），
   // 门槛给 0.10（日常 15.5 / 硬核 21.5）——再高就只有开局那一记「一上来就硬推」会亮
-  if(dHP > 0 && dHP >= (S.bossMax || 100) * 0.10) d += '<span class="chip crit">重击</span>';
+  if(critHit) d += '<span class="chip crit">重击</span>';
+  if(dHP > 0) hitFloat(dHP, critHit);
   if(dHP === 0 && oe.boss && S.bossHP <= 0) d += '<span class="chip tag">BOSS 已清空</span>';
   if(dE) d += '<span class="chip ' + (dE>0?'up':'dn') + '">精力 ' + sgn(dE) + '</span>';
   if(dF) d += '<span class="chip ' + (dF>0?'up':'dn') + '">专注 ' + sgn(dF) + '</span>';
@@ -2928,6 +2940,26 @@ function renderResult(){
 
 /* 结算页的「今天是怎么过的」：15 个回合各选了什么，一行一条，颜色区分硬推/走神/看攻略/恢复。
    纯粹是给复盘看的，不参与任何计算；旧档没有 log 时整块隐藏，不写「undefined」 */
+/* 血条上的伤害浮字：单个元素复用，连点不会堆一串；屏幕阅读器靠日志播报，
+   这里 aria-hidden 免得同一笔伤害被念两遍 */
+var _hitEl = null, _hitT = 0;
+function hitFloat(n, crit){
+  var host = $('pbBoss');
+  if(!host || !(n > 0)) return;
+  if(_hitEl && _hitEl.parentNode) _hitEl.parentNode.removeChild(_hitEl);
+  var el = document.createElement('span');
+  el.className = 'hitnum on' + (crit ? ' crit' : '');
+  el.textContent = '−' + n;
+  el.setAttribute('aria-hidden', 'true');
+  host.appendChild(el);
+  _hitEl = el;
+  clearTimeout(_hitT);
+  _hitT = setTimeout(function(){
+    if(el.parentNode) el.parentNode.removeChild(el);
+    if(_hitEl === el) _hitEl = null;
+  }, 760);
+}
+
 function renderLog(){
   var box = $('logBox'), ol = $('resLog');
   if(!box || !ol) return;
