@@ -315,6 +315,8 @@
   .pact{border:1px solid rgba(232,176,75,.28);border-radius:13px;padding:12px;background:linear-gradient(180deg,rgba(232,176,75,.07),rgba(232,176,75,.02));margin:0 0 12px}
   .pact .ph{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--amber);margin-bottom:6px}
   .pact p{margin:0 0 5px;font-size:clamp(12.5px,3.5vw,13.5px);line-height:1.65;color:#e6ddcd}
+  /* 行为画像：比上面三行轻一档，读作脚注而不是又一条契约 */
+  .pact p.pactmix{color:var(--dim);font-size:clamp(11.8px,3.2vw,12.6px);margin-top:2px}
   .pact p:last-child{margin-bottom:0}
   .pact b{color:var(--amber)}
   /* 「今天是怎么过的」：15 行时间线。只用来看，不进任何公式 */
@@ -963,6 +965,7 @@
       <p>我不想变成：<b id="pAnti">—</b></p>
       <p>一年后要的是：<b id="pGoal">—</b></p>
       <p id="pQuest">—</p>
+      <p class="pactmix" id="pMix">—</p>
     </div>
     <details class="logbox" id="logBox">
       <summary class="lh">今天是怎么过的<span id="logN"></span></summary>
@@ -2740,6 +2743,18 @@ function renderResult(){
   $('resKnow').textContent = R.knowTxt;
 
   $('pFirst').textContent = S.boss.first;
+  var mixEl = $('pMix');
+  if(mixEl){
+    // 行为画像：只数这一局真发生过的，全 0 的那类不写，免得出现「看攻略 0」
+    var mk = {push:'硬推', drift:'走神', know:'看攻略', rest:'恢复', social:'见人'}, cnt = {}, any = 0;
+    (Array.isArray(S.log) ? S.log : []).forEach(function(it){
+      var k = it && it.kind; if(!k || !mk[k]) return; cnt[k] = (cnt[k]||0) + 1; any++;
+    });
+    var parts = [];
+    ['push','drift','know','rest','social'].forEach(function(k){ if(cnt[k]) parts.push(mk[k] + ' ' + cnt[k]); });
+    mixEl.textContent = any ? ('这一局：' + parts.join(' · ') + '。') : '';
+    mixEl.style.display = any ? '' : 'none';
+  }
   $('pAnti').textContent = S.anti.short;
   var gEl = $('pGoal');
   if(gEl) gEl.textContent = (S.goal && (S.goal.short || S.goal.t)) || '还不清楚';
