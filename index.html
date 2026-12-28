@@ -108,10 +108,13 @@
      手机上等于在看不见规则的情况下选难度。改成可展开的 <details>，不占常驻空间、点了才开 */
   .diffmore{margin:-4px 0 var(--gap-m)}
 
-  .diffmore > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;
+  /* 窄屏为了首屏把这行压到 22px 高——视觉可以这么小，手指不行：
+     用 ::after 往上下各扩 9px，命中区变 40 高，版面一点不动（同 .mute 的做法） */
+  .diffmore > summary{position:relative;list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;
     font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--dim);
     padding:7px 2px;min-height:32px;-webkit-tap-highlight-color:transparent}
   .diffmore > summary::-webkit-details-marker{display:none}
+  .diffmore > summary::after{content:'';position:absolute;left:-4px;right:-4px;top:-9px;bottom:-9px}
   .diffmore > summary::before{content:'?';display:inline-flex;align-items:center;justify-content:center;
     width:14px;height:14px;border-radius:50%;border:1px solid rgba(232,176,75,.45);color:var(--amber);font-size:9px;flex:0 0 auto}
   .diffmore[open] > summary{color:var(--amber)}
@@ -318,7 +321,7 @@
   /* 行为画像：比上面三行轻一档，读作脚注而不是又一条契约 */
   .pact p.pactmix{color:var(--dim);font-size:clamp(11.8px,3.2vw,12.6px);margin-top:2px}
   /* 契约是这一局唯一值得带走的东西：给它一个「复制」，别让人拿手指在屏幕上抠字 */
-  .pact .pactcopy{display:inline-block;margin:6px 0 0;padding:5px 10px;border:1px solid rgba(232,176,75,.32);
+  .pact .pactcopy{display:inline-block;margin:6px 0 0;padding:10px 14px;border:1px solid rgba(232,176,75,.32);
     border-radius:8px;background:rgba(232,176,75,.06);color:var(--amber);font:500 11.5px/1.4 var(--sans);
     letter-spacing:.04em;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .pact .pactcopy:active{background:rgba(232,176,75,.14)}
@@ -358,7 +361,8 @@
      偏移按按钮真实高度在 toast() 里算，这里不写死 */
   .toast.wrap{white-space:normal;max-width:min(86vw,420px);text-align:center;line-height:1.55;padding:10px 16px;border-radius:14px;height:auto;top:auto;overflow:visible;text-overflow:clip}
   .foot-note{font-family:var(--mono);font-size:10px;color:#858076;letter-spacing:.1em;margin:12px 0 0;text-align:center}
-  .foot-note a{color:#a8a196;text-decoration:none;border-bottom:1px dotted rgba(168,161,150,.5);white-space:nowrap}
+  .foot-note a{color:#a8a196;text-decoration:none;border-bottom:1px dotted rgba(168,161,150,.5);white-space:nowrap;
+    display:inline-block;padding:11px 8px;margin:-11px -8px}   /* 12px 高的字也是可点的：扩命中区，负 margin 抵回去 */
   .disclaimer{font-size:9.5px;line-height:1.55;letter-spacing:.04em;color:#858076;max-width:30em;margin:6px auto 0}
   @media (max-width:360px){
     .flow span.v{font-size:10.5px}
