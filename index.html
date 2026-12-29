@@ -3859,7 +3859,10 @@ document.addEventListener('keydown', function(ev){
     var ae2 = document.activeElement;
     // 这几个按钮交给浏览器原生处理，别抢它们的默认动作：
     // 静音键尤其不能抢——在结算页按 Enter 想关声音，结果被当成「再过一天」直接开了新局
-    if(ae2 && (ae2.id === 'backBtn' || ae2.id === 'resetBtn' || ae2.id === 'muteBtn' || ae2.id === 'mixCopy')) return;
+    // cardBtn 同理：焦点停在「存成一张成绩卡」上按 Enter，本来该存卡，
+    // 却会落进下面的「结算页 → 再过一天」分支，卡没存、新的一天先开了
+    if(ae2 && (ae2.id === 'backBtn' || ae2.id === 'resetBtn' || ae2.id === 'muteBtn'
+      || ae2.id === 'mixCopy' || ae2.id === 'cardBtn')) return;
     // 结算页新加的「今天是怎么过的」是个 <details>：焦点在它的 summary 上按 Enter 该展开/收起，
     // 不排除的话会被当成「再过一天」，一按就开了新的一天、复盘当场没了
     if(ae2 && ae2.closest && ae2.closest('summary')) return;
