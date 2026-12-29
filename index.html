@@ -1043,6 +1043,7 @@
     </details>
     <div class="acts">
       <button class="btn" id="againBtn">再过一天（保留早上六个选择）</button>
+      <button class="btn ghost" id="cardBtn">存成一张成绩卡</button>
       <button class="btn ghost" id="resetBtn">回到开头，重新来过</button>
     </div>
     <p class="quote" id="resQuote"></p>
@@ -1762,8 +1763,24 @@ function renderHist(){
   $('histBox').classList.add('on');
   // 计数器被单独清掉时，至少不少于已有记录数；连续天数从历史里的日期算，2 天起才值得写
   var sk = dayStreak(h);
-  $('histDays').textContent = '累计 ' + Math.max(1, getDays(), h.length) + ' 局'
-    + (sk >= 2 ? ' · 连续 ' + sk + ' 天' : '');
+  // 只写「累计/连续」看不出自己最近打得怎么样：均分给一个数，档位分布塞进 title（不占高度）
+  var scs = [], mix = {}, order = ['S+','S','A','B','C','D'];
+  for(var mi=0; mi<h.length; mi++){
+    var mr = h[mi] || {}, mv = num(mr.score, NaN);
+    if(isFinite(mv)) scs.push(mv);
+    var mg = String(mr.grade || '').toUpperCase();
+    if(order.indexOf(mg) >= 0) mix[mg] = (mix[mg] || 0) + 1;
+  }
+  var mean = scs.length ? Math.round(scs.reduce(function(x,y){ return x + y; }, 0) / scs.length) : null;
+  var mixTxt = order.filter(function(g0){ return mix[g0]; })
+    .map(function(g0){ return g0 + ' ' + mix[g0]; }).join(' · ');
+  var hd = $('histDays');
+  hd.textContent = '累计 ' + Math.max(1, getDays(), h.length) + ' 局'
+    + (sk >= 2 ? ' · 连续 ' + sk + ' 天' : '')
+    + (mean !== null ? ' · 均分 ' + mean : '');
+  if(mixTxt) hd.setAttribute('title', '最近 ' + h.length + ' 局的档位：' + mixTxt);
+  else hd.removeAttribute('title');
+  hd.setAttribute('aria-label', hd.textContent + (mixTxt ? '（' + mixTxt + '）' : ''));
   var html = '';
   for(var i=0;i<Math.min(h.length,3);i++){
     var r = h[i];
@@ -3362,6 +3379,183 @@ var _copyLock = 0;
    只搬「记录类」四样：历史（最近 7 局）、累计局数、历史最高分、难度偏好。
    不搬进行中的这一局（one_day_resume_v1）和当天结算快照——那两份带回合号与页面状态，
    搬过去只会让新设备接着一台旧设备的中途，容易错位。 */
+/* ===== 成绩卡：把这一局画成一张 720×920 的图存下来 =====
+   结算页能给的都给了，但它只在你自己这台设备上；想发给别人（或者存进相册当一天的纪念），
+   得有一张图。全程 Canvas 2D 现画，不引外部字体、不画网络图片，离线可用。
+   画不出来（极旧的 WebView / 隐私模式禁了 toBlob）就只提示，不做降级下载。 */
+var CARD_W = 720, CARD_H = 920;
+function cardRR(g, x, y, w, h, r){
+  var rr = Math.min(r, w/2, h/2);
+  g.beginPath();
+  g.moveTo(x+rr, y);
+  g.arcTo(x+w, y, x+w, y+h, rr);
+  g.arcTo(x+w, y+h, x, y+h, rr);
+  g.arcTo(x, y+h, x, y, rr);
+  g.arcTo(x, y, x+w, y, rr);
+  g.closePath();
+}
+function cardWrap(g, text, x, y, maxW, lh, maxLines){
+  var chars = String(text || '').split(''), line = '', lines = [], i, c;
+  for(i=0;i<chars.length;i++){
+    c = chars[i];
+    if(g.measureText(line + c).width > maxW && line){
+      lines.push(line); line = c;
+      // 到行数上限就直接收尾并加省略号：硬截断会让人以为名字本来就这么长
+      if(maxLines && lines.length >= maxLines){ line = ''; lines[maxLines-1] += '…'; break; }
+    }
+    else line += c;
+  }
+  if(line) lines.push(line);
+  if(maxLines && lines.length > maxLines) lines = lines.slice(0, maxLines);
+  for(i=0;i<lines.length;i++) g.fillText(lines[i], x, y + i*lh);
+  return y + lines.length*lh;
+}
+function cardGradeColor(g){
+  if(g === 'S+') return '#f4d79b';
+  if(g === 'S') return '#e8b04b';
+  if(g === 'A') return '#a8cf8b';
+  if(g === 'B') return '#b9b2a6';
+  if(g === 'C') return '#d98a5f';
+  return '#b8634a';
+}
+function buildCardCanvas(){
+  var R = S.settled || computeResult();
+  var cv = document.createElement('canvas');
+  var dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  cv.width = Math.round(CARD_W * dpr); cv.height = Math.round(CARD_H * dpr);
+  var g = cv.getContext && cv.getContext('2d');
+  if(!g) return null;
+  g.scale(dpr, dpr);
+  var FS = '"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif';
+  // 底：和页面同一套深色，右下角一团极淡的暖光
+  g.fillStyle = '#14110f'; g.fillRect(0,0,CARD_W,CARD_H);
+  var gl = g.createRadialGradient(CARD_W-90, CARD_H-70, 20, CARD_W-90, CARD_H-70, 520);
+  gl.addColorStop(0, 'rgba(232,176,75,0.13)');
+  gl.addColorStop(1, 'rgba(232,176,75,0)');
+  g.fillStyle = gl; g.fillRect(0,0,CARD_W,CARD_H);
+
+  var M = 56, y = 64;
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = '#e8b04b'; g.font = '600 20px ' + FS;
+  g.fillText('一天 · 早上六个选择', M, y);
+  g.textAlign = 'right'; g.fillStyle = '#8b8378'; g.font = '400 18px ' + FS;
+  var dt = new Date(), dstr = (dt.getMonth()+1) + '月' + dt.getDate() + '日';
+  g.fillText(dstr + ' · ' + ((DIFFS[S.diff] || DIFFS.normal).label), CARD_W - M, y);
+  g.textAlign = 'left';
+
+  // 档位：整张卡上最大的一个字
+  y += 132;
+  g.fillStyle = cardGradeColor(R.grade); g.font = '700 132px ' + FS;
+  g.fillText(R.grade, M - 6, y);
+  var gw = g.measureText(R.grade).width;
+  g.font = '600 40px ' + FS; g.fillStyle = '#f2ece1';
+  g.fillText(R.score + '', M + gw + 28, y - 34);
+  var sw = g.measureText(R.score + '').width;
+  g.font = '400 22px ' + FS; g.fillStyle = '#8b8378';
+  g.fillText('分', M + gw + 28 + sw + 6, y - 34);
+
+  y += 44;
+  g.fillStyle = '#cfc6b6'; g.font = '500 23px ' + FS;
+  g.fillText(R.title || '', M, y);
+
+  y += 22;
+  g.strokeStyle = 'rgba(232,176,75,0.28)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(M, y); g.lineTo(CARD_W - M, y); g.stroke();
+
+  // BOSS 进度
+  y += 52;
+  g.fillStyle = '#8b8378'; g.font = '400 16px ' + FS;
+  g.fillText('BOSS', M, y);
+  g.fillStyle = '#f2ece1'; g.font = '500 22px ' + FS;
+  var bname = (S.boss && S.boss.name) || '未设定';
+  cardWrap(g, bname, M + 56, y, CARD_W - 2*M - 150, 28, 1);
+  g.textAlign = 'right'; g.fillStyle = '#e8b04b'; g.font = '600 22px ' + FS;
+  g.fillText(R.progress + '%', CARD_W - M, y);
+  g.textAlign = 'left';
+  y += 20;
+  cardRR(g, M, y, CARD_W - 2*M, 12, 6);
+  g.fillStyle = 'rgba(255,255,255,0.08)'; g.fill();
+  var pw = Math.max(0, Math.min(1, R.progress / 100)) * (CARD_W - 2*M);
+  if(pw > 1){
+    cardRR(g, M, y, Math.max(12, pw), 12, 6);
+    g.fillStyle = '#d96a3c'; g.fill();
+  }
+
+  // 三张杠杆
+  y += 62;
+  g.fillStyle = '#8b8378'; g.font = '400 16px ' + FS;
+  g.fillText('今天勾掉的 · ' + R.doneN + ' / ' + R.total, M, y);
+  y += 8;
+  var q = S.quests || [], done = S.done || {}, qi, qid, qt, ok;
+  for(qi=0; qi<q.length && qi<3; qi++){
+    qid = q[qi]; qt = (qById(qid) || {}).t || qid; ok = !!done[qid];
+    y += 40;
+    g.fillStyle = ok ? '#a8cf8b' : '#6f665c'; g.font = '600 22px ' + FS;
+    g.fillText(ok ? '✓' : '×', M, y);
+    g.fillStyle = ok ? '#f2ece1' : '#a49b8e'; g.font = '400 22px ' + FS;
+    g.fillText(qt, M + 34, y);
+  }
+
+  // 明天那件事
+  y += 58;
+  g.fillStyle = '#e8b04b'; g.font = '400 16px ' + FS;
+  g.fillText('明天我只做一件事', M, y);
+  y += 34;
+  g.fillStyle = '#f2ece1'; g.font = '500 26px ' + FS;
+  y = cardWrap(g, (S.boss && S.boss.first) || '—', M, y, CARD_W - 2*M, 36, 2);
+
+  // 这一局怎么过的：杠杆与分数之外，行为本身才是这一天最实的东西
+  y += 44;
+  g.fillStyle = '#e8b04b'; g.font = '400 16px ' + FS;
+  g.fillText('这一局', M, y);
+  y += 32;
+  var cnt = {push:0, drift:0, rest:0, social:0, know:0}, lg = S.log || [], gi, gk, dmgMax = 0, crits = 0;
+  var thres = (S.bossMax || 100) * 0.10;
+  for(gi=0; gi<lg.length; gi++){
+    if(!lg[gi]) continue;
+    gk = lg[gi].kind; if(cnt[gk] !== undefined) cnt[gk]++;
+    var dh = num(lg[gi].hp, 0); if(dh > dmgMax) dmgMax = dh;
+    if(dh > 0 && dh >= thres) crits++;
+  }
+  g.fillStyle = '#cfc6b6'; g.font = '400 21px ' + FS;
+  g.fillText('硬推 ' + cnt.push + ' · 走神 ' + cnt.drift + ' · 恢复 ' + cnt.rest
+    + (cnt.social ? ' · 见人 ' + cnt.social : ''), M, y);
+  y += 36;
+  g.fillStyle = '#8b8378'; g.font = '400 19px ' + FS;
+  g.fillText(dmgMax > 0 ? ('对 BOSS 最狠一下 −' + dmgMax + '，重击 ' + crits + ' 次') : '这一局没有一步打到 BOSS', M, y);
+
+  // 页脚
+  var fy = CARD_H - 54;
+  g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(M, fy - 34); g.lineTo(CARD_W - M, fy - 34); g.stroke();
+  g.fillStyle = '#8b8378'; g.font = '400 16px ' + FS;
+  var streak = 0;
+  try{ streak = dayStreak(loadHist()); }catch(e){}
+  g.fillText('累计 ' + Math.max(1, getDays()) + ' 局' + (streak >= 2 ? ' · 连续 ' + streak + ' 天' : '')
+    + ' · ' + (R.finalBlow ? '最后一击收尾' : '今天到此为止'), M, fy);
+  g.textAlign = 'right';
+  g.fillText('fornow330/one-day', CARD_W - M, fy);
+  g.textAlign = 'left';
+  return cv;
+}
+function saveCard(){
+  var cv;
+  try{ cv = buildCardCanvas(); }catch(e){ cv = null; }
+  if(!cv || !cv.toBlob){ toast('这个浏览器画不出图片，换个浏览器再试'); return; }
+  var name = '一天-' + todayStamp().replace(/\s+/g,'-') + '.png';
+  try{
+    cv.toBlob(function(bl){
+      if(!bl){ toast('图片没生成出来，再点一次试试'); return; }
+      var url = URL.createObjectURL(bl);
+      var a = document.createElement('a');
+      a.href = url; a.download = name; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+      toast('成绩卡已存下（相册/下载里找「' + name + '」）');
+    }, 'image/png');
+  }catch(e){ toast('图片没生成出来，再点一次试试'); }
+}
+
 function bakExport(){
   var payload = {
     t: 'one-day-backup', ver: 1, at: new Date().toISOString(),
@@ -3457,6 +3651,9 @@ $('mixCopy').addEventListener('click', function(){
   copyPact();
 });
 
+$('cardBtn').addEventListener('click', function(){
+  saveCard();
+});
 $('againBtn').addEventListener('click', function(){
   if(performance.now() < (S.againLock || 0)) return;   // 双击会白开一局
   S.againLock = performance.now() + 400;
