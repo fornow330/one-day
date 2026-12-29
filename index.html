@@ -3686,16 +3686,37 @@ function saveCard(){
   var cv;
   try{ cv = buildCardCanvas(); }catch(e){ cv = null; }
   if(!cv || !cv.toBlob){ toast('这个浏览器画不出图片，换个浏览器再试'); return; }
-  var name = '一天-' + todayStamp().replace(/\s+/g,'-') + '.png';
+  // 文件名不能拿 todayStamp()（它是 toDateString，得出「Tue-Dec-29-2026」）：
+  // 存进相册/微信里给别人看的是中文名才认得出，本地时区自己拼 2026-12-29
+  var nd = new Date(), mp = function(v){ return (v < 10 ? '0' : '') + v; };
+  var stamp = nd.getFullYear() + '-' + mp(nd.getMonth()+1) + '-' + mp(nd.getDate());
+  var name = '一天-' + stamp + '.png';
+  function download(bl){
+    var url = URL.createObjectURL(bl);
+    var a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    toast('成绩卡已存下（相册/下载里找「' + name + '」）');
+  }
   try{
     cv.toBlob(function(bl){
       if(!bl){ toast('图片没生成出来，再点一次试试'); return; }
-      var url = URL.createObjectURL(bl);
-      var a = document.createElement('a');
-      a.href = url; a.download = name; a.rel = 'noopener';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-      toast('成绩卡已存下（相册/下载里找「' + name + '」）');
+      // 手机上「存到下载」等于丢进文件夹，微信里还得翻相册再转；系统分享面板能直接发出去。
+      // 只有浏览器真的支持带文件分享时才走分享（canShare 会校验 files 这一项），否则照样下载。
+      // 用户点了分享又取消（AbortError）不算失败，不要弹「没生成出来」吓人
+      var file = null;
+      try{ file = new File([bl], name, {type:'image/png'}); }catch(e){ file = null; }
+      if(file && navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+        navigator.share({files:[file], title:'一天 · 今天的成绩'}).then(function(){
+          toast('已经分享出去了');
+        }).catch(function(err){
+          if(err && err.name === 'AbortError') return;
+          download(bl);
+        });
+        return;
+      }
+      download(bl);
     }, 'image/png');
   }catch(e){ toast('图片没生成出来，再点一次试试'); }
 }
