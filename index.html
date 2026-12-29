@@ -3661,9 +3661,19 @@ function buildCardCanvas(){
     var dh = num(lg[gi].hp, 0); if(dh > dmgMax) dmgMax = dh;
     if(dh > 0 && dh >= thres) crits++;
   }
-  g.fillStyle = '#cfc6b6'; g.font = '400 21px ' + FS;
-  g.fillText('硬推 ' + cnt.push + ' · 走神 ' + cnt.drift + ' · 恢复 ' + cnt.rest
-    + (cnt.social ? ' · 见人 ' + cnt.social : ''), M, y);
+  // 卡片原来只报硬推/走神/恢复（+见人），「看攻略」被漏掉：那一局 15 个回合
+  // 在卡上只加得出 14 下，读者以为漏了一回合。段数多了还会顶出右边距，按宽度缩字号
+  var mixLine = '硬推 ' + cnt.push + ' · 走神 ' + cnt.drift + ' · 恢复 ' + cnt.rest
+    + (cnt.social ? ' · 见人 ' + cnt.social : '')
+    + (cnt.know ? ' · 看攻略 ' + cnt.know : '');
+  var mixW = CARD_W - 2*M, mixSize = 21;
+  g.fillStyle = '#cfc6b6';
+  while(mixSize > 15){
+    g.font = '400 ' + mixSize + 'px ' + FS;
+    if(g.measureText(mixLine).width <= mixW) break;
+    mixSize -= 1;
+  }
+  g.fillText(mixLine, M, y);
   y += 36;
   g.fillStyle = '#8b8378'; g.font = '400 19px ' + FS;
   g.fillText(dmgMax > 0 ? ('对 BOSS 最狠一下 −' + dmgMax + '，重击 ' + crits + ' 次') : '这一局没有一步打到 BOSS', M, y);
