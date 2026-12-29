@@ -3077,7 +3077,8 @@ function renderScoreParts(R){
   }
   html += '<li class="total"><span>合计</span><b>' + shown.toFixed(1) + ' → ' + R.score + '</b></li>';
   list.innerHTML = html;
-  if(sum) sum.textContent = R.score + ' 分';
+  // 折叠状态下也要看得出「被扣过钱」：只写「39 分」，玩家不知道里面有 4 分是收工精力不足罚掉的
+  if(sum) sum.textContent = R.score + ' 分' + (num(R.energyPen, 0) > 0 ? ' · 精力罚 −' + R.energyPen : '');
 }
 
 function renderResult(){
