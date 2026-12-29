@@ -64,7 +64,11 @@
     position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(max(16px,env(safe-area-inset-right)) - 2px);z-index:9;
     width:34px;height:34px;border-radius:50%;border:1px solid var(--line-soft);
     background:rgba(10,9,8,.7);color:var(--dim);font-size:13px;line-height:1;cursor:pointer;
-    display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);
+    display:flex;align-items:center;justify-content:center;
+    /* 这里原本也挂着 backdrop-filter:blur(6px)。静音键始终压在吸顶 HUD（rgba(10,9,8,.97)）上面，
+       底下没有任何会动的文字，模糊等于什么都没做——实拍对比（412 宽，滚到内容进入键下方）
+       开关前后的像素差只落在 34px 圆内、共 679 px，且是圆内那层 .7 透明度的差，不是模糊。
+       删掉，浏览器少一层每帧重建的背景滤镜层 */
   }
   /* 34px 的圆在手机上低于可点按的舒适区（44px）：给它一块看不见的扩边，
      视觉一点不变，手指能点中的范围变成 44×44。::after 参与命中测试，透明也照样能点 */
