@@ -384,6 +384,9 @@
   .hpcurve .real{stroke:#d96a3c;stroke-width:1.6;vector-effect:non-scaling-stroke;fill:none;stroke-linejoin:round}
   .hpcurve .realdot{fill:#d96a3c}
   .hpc-tip{display:flex;justify-content:space-between;margin:2px 12px 6px;font-size:9.5px;color:#8a857b;letter-spacing:.04em}
+  .logmix{margin:4px 12px 8px;font-size:10.5px;color:#a49b8e;letter-spacing:.02em}
+  .logmix.off{display:none}
+  .logmix b{color:#f2ece1;font-weight:500}
   .loglist{list-style:none;margin:0;padding:9px 12px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
   .loglist li{display:flex;align-items:flex-start;gap:5px;min-width:0;font-size:11.5px;line-height:1.5;color:#cfc6b8}
   .loglist li i{flex:0 0 auto;width:5px;height:5px;border-radius:50%;background:#7a736a;margin-top:7px}
@@ -1049,6 +1052,7 @@
     <details class="logbox" id="logBox">      <summary class="lh">今天是怎么过的<span id="logN"></span></summary>
       <div class="hpcurve off" id="hpCurve" role="img" aria-label=""></div>
       <p class="hpc-tip off" id="hpCurveTip"><span>━ BOSS 进度</span><span>┈ 按回合均速</span></p>
+      <p class="logmix off" id="logMix"></p>
       <ol class="loglist" id="resLog"></ol>
       <p class="loglg">圆点：琥珀＝硬推一下 · 红＝走神 · 灰＝看攻略/想事 · 绿＝恢复；「突发」是这一手被打断后才有的选项；右侧 −N 是这一手对 BOSS 的伤害，加粗的是重击</p>
     </details>
@@ -3189,12 +3193,39 @@ function renderLog(){
   box.classList.remove('off');
   ol.innerHTML = html;
   if(cnt) cnt.textContent = ' · ' + n + ' 个回合';
+  renderLogMix(log);
   renderHpCurve();
 }
 /* 一天的 BOSS 进度曲线：横轴是回合，纵轴是累计打掉的血（0–上限）。
    虚线是「15 个回合匀速打空」该有的位置，实线落在它下面就是这一段落后了——
    时间线只有一条条 −N，看不出节奏，这条线才看得出「前紧后松」还是「最后才发力」。
    只画真打过的回合，中途退场（日志比 15 短）时不假装后面还有。 */
+/* 时间线是逐回合的，看完还是不知道「今天大概是什么形状」：一行小计把 15 个回合摊成
+   硬推 / 走神 / 看攻略 / 恢复 / 见人 五个数，和上面的进度曲线对着看——
+   「硬推 9 次还没打空」和「硬推 2 次就打空了」是两种完全不同的病 */
+function renderLogMix(log){
+  var el = $('logMix');
+  if(!el) return;
+  var arr = Array.isArray(log) ? log : (Array.isArray(S.log) ? S.log : []);
+  var c = {push:0, drift:0, know:0, rest:0, social:0}, n = 0, i, k;
+  for(i=0;i<arr.length;i++){
+    if(!arr[i] || !arr[i].lb) continue;
+    k = arr[i].kind;
+    if(c[k] !== undefined) c[k]++;
+    n++;
+  }
+  if(n < 3){ el.className = 'logmix off'; el.innerHTML = ''; return; }
+  var parts = [];
+  if(c.push) parts.push('<b>' + c.push + '</b> 次硬推');
+  if(c.drift) parts.push('<b>' + c.drift + '</b> 次走神');
+  if(c.know) parts.push('<b>' + c.know + '</b> 次看攻略');
+  if(c.rest) parts.push('<b>' + c.rest + '</b> 次恢复');
+  if(c.social) parts.push('<b>' + c.social + '</b> 次见人');
+  if(!parts.length){ el.className = 'logmix off'; el.innerHTML = ''; return; }
+  el.className = 'logmix';
+  el.innerHTML = '这 ' + n + ' 个回合：' + parts.join(' · ');
+}
+
 function renderHpCurve(log){
   var el = $('hpCurve'), tip = $('hpCurveTip');
   if(!el) return;
