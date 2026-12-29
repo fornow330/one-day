@@ -1058,6 +1058,9 @@
       <div class="note"><span class="k">最佳一步</span><span class="v" id="resBest">—</span></div>
       <div class="note"><span class="k">最贵让步</span><span class="v" id="resWorst">—</span></div>
       <div class="note" id="resVsRow"><span class="k">和最近比</span><span class="v" id="resVs">—</span></div>
+      <!-- 昨天结算时欠下的那几张：今天到底有没有给它位置。以前只在开场页说「还欠 N 张」，
+           一整天过去没人再提，两边接不上 -->
+      <div class="note" id="resPromiseRow" style="display:none"><span class="k">昨天答应自己的</span><span class="v" id="resPromise">—</span></div>
     </div>
     <div class="stats">
       <div class="stat"><span class="k">BOSS 进度</span><span class="v" id="sBoss">0<small>%</small></span></div>
@@ -1885,11 +1888,22 @@ function renderLastPact(h){
     if(typeof r.st === 'string' && r.st === today) continue;   // 今天已经打过的，不算「上次」
     last = r; break;
   }
-  if(!last || typeof last.pk !== 'string' || !last.pk){ el.className = 'lastpact off'; el.innerHTML = ''; return; }
+  if(!last){ el.className = 'lastpact off'; el.innerHTML = ''; return; }
+  // 新档带 uq（上一局没做完的杠杆 id）：直接点名欠的是哪几张，比「还剩 2 张没动」有用得多——
+  // 名字才是明天能照着选的东西。老档没有 uq 就退回原来那句纯文本契约
+  var luq = Array.isArray(last.uq) ? last.uq.filter(function(id){ return typeof id === 'string' && qById(id); }) : [];
+  var body = '';
+  if(luq.length){
+    body = '还欠 ' + luq.slice(0,3).map(function(id){
+      return '「<b>' + esc((qById(id) || {}).t || id) + '</b>」';
+    }).join('') + (luq.length > 3 ? ' 等 ' + luq.length + ' 张' : '');
+  }else if(typeof last.pk === 'string' && last.pk){
+    body = '<b>' + esc(last.pk) + '</b>';
+  }else{ el.className = 'lastpact off'; el.innerHTML = ''; return; }
   var sc = Math.round(num(last.score, 0));
   el.className = 'lastpact';
   el.innerHTML = '上次（' + esc(last.date || '上一局') + (last.d === 'hard' ? ' · 硬核' : '')
-    + ' · ' + esc(last.grade || '—') + ' ' + (isFinite(sc) ? sc : '—') + ' 分）：<b>' + esc(last.pk) + '</b>';
+    + ' · ' + esc(last.grade || '—') + ' ' + (isFinite(sc) ? sc : '—') + ' 分）：' + body;
 }
 
 /* ================= 六个选择 ================= */
@@ -2339,6 +2353,7 @@ function startDay(){
   S.combo=0; S.maxCombo=0; S.noise=0; S.crashNext=false; S.crashed=0; S.knowInputs=0;
   S.done={}; S.round=0; S.best=null; S.worst=null; S.usedCrisis=[]; S.crisisMap={}; S.log=[];
   S.pactShort='';   // 上一局留下的「明天该做的」不能带进新的一天
+  S.promise = undefined;   // 「昨天答应自己的」属于上一局的账，新的一天从「没核过」开始
   S.resultKicker = '';   // 眉标属于上一局，不能带到下一局
   S.resultVs = undefined; // 「和最近比」也一样：undefined 表示「还没算」，空串表示「算过、没有可比的」
 
@@ -3238,11 +3253,46 @@ function renderResult(){
   var dayNo;
   if(S.resultSaved){ dayNo = S.lastDayNo || Math.max(1, getDays()); }
   else{
+    // 先把「昨天欠下的那几张」对着今天的账核一遍，再写历史：
+    // 写完之后历史里就有今天了，回头再找「上一次」会找到自己
+    if(typeof S.promise !== 'string'){
+      var pk = null, ph = loadHist();
+      for(var pi=0; pi<ph.length; pi++){
+        var pr = ph[pi];
+        if(!pr || (typeof pr.st === 'string' && pr.st === todayStamp())) continue;
+        pk = pr; break;
+      }
+      var puq = (pk && Array.isArray(pk.uq)) ? pk.uq.filter(function(id){ return typeof id === 'string' && qById(id); }) : [];
+      if(!puq.length){
+        S.promise = '';
+      }else{
+        var hit = [], miss = [];
+        for(var ui=0; ui<puq.length; ui++){
+          var uq = puq[ui], nm = (qById(uq) || {}).t || uq;
+          if(S.quests.indexOf(uq) >= 0 && S.done[uq]) hit.push(nm);
+          else miss.push(nm);
+        }
+        S.promise = hit.length
+          ? ('兑现了：<b>' + hit.map(esc).join('</b>、<b>') + '</b>'
+             + (miss.length ? '；还欠 ' + miss.map(function(t){ return '「' + esc(t) + '」'; }).join('') : '。今天欠的还清了。'))
+          : ('没兑现：' + miss.map(function(t){ return '「' + esc(t) + '」'; }).join('')
+             + (S.quests.length ? '今天没给它位置。' : '今天没排杠杆。'));
+      }
+    }
     dayNo = bumpDays(); S.resultSaved = true; S.lastDayNo = dayNo;
     var now = new Date();
     var date = (now.getMonth()+1) + '/' + now.getDate();
+    // uq：今天没做完的杠杆 id，留给明天开场「上次说」点名，也留给明天的结算核对兑现
+    var uqToday = [];
+    for(var qi2=0; qi2<S.quests.length; qi2++){ var qq = S.quests[qi2]; if(!S.done[qq]) uqToday.push(qq); }
     saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN,
-      know:S.know, d:S.diff, st:todayStamp(), pk:S.pactShort || ''});
+      know:S.know, d:S.diff, st:todayStamp(), pk:S.pactShort || '', uq:uqToday});
+  }
+  var prEl = $('resPromise');
+  if(prEl){
+    var prRow = $('resPromiseRow');
+    if(S.promise){ prEl.innerHTML = S.promise; if(prRow) prRow.style.display = ''; }
+    else { prEl.textContent = ''; if(prRow) prRow.style.display = 'none'; }
   }
   // 结算眉标带一句「最好多少分」：一天一局，没有对比就看不出自己在往哪走。
   // 「最好」取的是只增不减的历史最高分（BKEY），不是历史那 7 条里的最大值——
