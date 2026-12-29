@@ -843,6 +843,10 @@
   #screen-intro .rule{margin:2px 0}
   #screen-intro .title{margin:0 0 1px}
   #screen-intro #startBtn{margin-bottom:5px}
+  /* 早上六步中途刷新/切走后的提示：不写这一行，玩家只会以为「刚才选的都白选了」 */
+  .draftnote{margin:6px 0 0;font-size:11.5px;line-height:1.5;color:var(--amber);text-align:center}
+  .draftnote.off{display:none}
+  @media (max-width:300px){ .draftnote{font-size:10.2px;line-height:1.45;margin-top:4px} }
   #screen-intro .brief{font-size:10px;line-height:1.32;margin:0 0 2px}
   #screen-intro .foot-note{font-size:8.5px;line-height:1.3;margin:1px 0 0;letter-spacing:.04em}
   #screen-intro .foot-note + .foot-note{margin-top:1px}
@@ -915,6 +919,7 @@
       </div>
     </details>
     <button class="btn" id="startBtn">开始这一天</button>
+    <p class="draftnote off" id="draftNote"></p>
     <p class="foot-note">灵感来自「人生即游戏」与「知行合一」 · <a href="https://github.com/fornow330/one-day" target="_blank" rel="noopener">GPL-3.0</a></p>
     <p class="foot-note disclaimer">个人非商业作品，仅作自我管理练习，不构成医疗、心理或投资建议；结果只存在你自己的浏览器里。文案由 AI 辅助创作。</p>
   </section>
@@ -1903,6 +1908,7 @@ function renderStep(){
     var fol = $('opts').querySelector('.opt.sel') || $('opts').querySelector('.opt');
     if(fol){ try{ fol.focus({preventScroll:true}); }catch(e){} }
   }
+  saveSetup();   // 每换一步存一次：这一步之后刷新也不会退回第 1 步
 }
 
 function renderFoot(){
@@ -1933,6 +1939,89 @@ function renderFoot(){
   if(btn.textContent !== label) btn.textContent = label;
   var tip = stepIdx === STEPS.length - 1 ? '键盘：1–9 选前九张，A–H 选后八张' : '';
   if((btn.getAttribute('title') || '') !== tip){ if(tip) btn.setAttribute('title', tip); else btn.removeAttribute('title'); }
+}
+
+/* ===== 早上六步的草稿 =====
+   白天有续局（RKEY），早上六步原本什么都没有：做到第 4 步切去回个消息、或者浏览器把页面回收，
+   回来就是第 1 步，前面选的全没了。这里只存「六步的选择 + 停在第几步」，和白天那套互不干扰。 */
+var SETUP_KEY = 'one_day_setup_v1';
+function clearSetup(){ try{ localStorage.removeItem(SETUP_KEY); }catch(e){} }
+function saveSetup(){
+  try{
+    // 什么也没选、又停在第 1 步：没有草稿可言，清掉免得开场页一直挂着一条提示
+    if(stepIdx <= 0 && !leverSel.length){ localStorage.removeItem(SETUP_KEY); return; }
+    localStorage.setItem(SETUP_KEY, JSON.stringify({
+      v:1, step:stepIdx,
+      wake:(S.wake === null || typeof S.wake !== 'number') ? null : S.wake,
+      id:(S.identity && S.identity.name) || '',
+      anti:(S.anti && S.anti.short) || '',
+      goal:(S.goal && (S.goal.t || S.goal.short)) || '',
+      boss:(S.boss && S.boss.name) || '',
+      // leverSel 存的是「选项下标」，草稿里要转成杠杆 id：下标跨版本会变（QUESTS 顺序调整过），
+      // 直接存下标，重开之后会勾到别的卡上，或者整片丢掉
+      levers:(function(){
+        var out = [];
+        for(var i=0;i<leverSel.length && out.length<3;i++){
+          var q = QUESTS[leverSel[i]];
+          if(q && out.indexOf(q.id) < 0) out.push(q.id);
+        }
+        return out;
+      })()
+    }));
+  }catch(e){}
+}
+/* 读草稿只做校验、不落状态：开场页要拿它决定「显示不显示那行提示」，
+   真恢复要等玩家点「开始这一天」——一进页面就跳进第 4 步会让人不知道发生了什么 */
+function readSetupDraft(){
+  var raw;
+  try{ raw = localStorage.getItem(SETUP_KEY); }catch(e){ return null; }
+  if(!raw) return null;
+  var o;
+  try{ o = JSON.parse(raw); }catch(e){ clearSetup(); return null; }
+  if(!o || o.v !== 1){ clearSetup(); return null; }
+  var step = Math.round(num(o.step, 0));
+  if(!(step >= 1 && step < STEPS.length)){ clearSetup(); return null; }   // 第 1 步的草稿等于没草稿
+  var lv = [], arr = Array.isArray(o.levers) ? o.levers : [];
+  for(var i=0;i<arr.length && lv.length<3;i++){
+    var id = arr[i];
+    if(typeof id !== 'string' || lv.indexOf(id) >= 0 || !qById(id)) continue;
+    lv.push(id);
+  }
+  return {step:step, wake:o.wake, id:o.id, anti:o.anti, goal:o.goal, boss:o.boss, levers:lv};
+}
+/* 把草稿落回 S：认不出的身份/恐惧/目标/BOSS 就留空（startDay 有兜底），不硬塞一个错的 */
+function applySetupDraft(d){
+  if(!d) return false;
+  resetPicks();
+  if(typeof d.wake === 'number' && d.wake >= 0 && d.wake < WAKE_OPTS.length && Math.floor(d.wake) === d.wake) S.wake = d.wake;
+  var i;
+  if(d.id){ for(i=0;i<IDENTITIES.length;i++) if(IDENTITIES[i].name === d.id){ S.identity = IDENTITIES[i]; break; } }
+  if(d.anti){ for(i=0;i<ANTIS.length;i++) if(ANTIS[i].short === d.anti){ S.anti = ANTIS[i]; break; } }
+  if(d.goal){ for(i=0;i<GOALS.length;i++) if(GOALS[i].t === d.goal || GOALS[i].short === d.goal){ S.goal = GOALS[i]; break; } }
+  if(d.boss){ for(i=0;i<BOSSES.length;i++) if(BOSSES[i].name === d.boss){ S.boss = BOSSES[i]; break; } }
+  // 草稿里是 id，页面上用的是「第几张卡」的下标：这里换回来，认不出的卡直接丢
+  leverSel = [];
+  for(var li=0; li<d.levers.length; li++){
+    for(var lj=0; lj<QUESTS.length; lj++){
+      if(QUESTS[lj].id === d.levers[li] && leverSel.indexOf(lj) < 0){ leverSel.push(lj); break; }
+    }
+  }
+  stepIdx = Math.max(0, Math.min(STEPS.length - 1, d.step));
+  return true;
+}
+function draftNoteText(d){
+  if(!d) return '';
+  // 280 宽上长句会折三行、把「开始这一天」往下顶：只留「停在哪一步」，杠杆数量有必要才补半句
+  return '上次停在 ' + ('0'+d.step).slice(-2) + ' / ' + ('0'+STEPS.length).slice(-2) + ' · 点上面接着选'
+       + (d.levers.length ? ' · 已选 ' + d.levers.length + ' 张杠杆' : '');
+}
+function renderDraftNote(){
+  var el = $('draftNote');
+  if(!el) return;
+  var d = readSetupDraft();
+  var show = !!d && !$('screen-day').classList.contains('on');
+  el.textContent = show ? draftNoteText(d) : '';
+  el.className = 'draftnote' + (show ? '' : ' off');
 }
 
 /* 回到开局：把上一局的六个选择清空，避免新一局第 1 步就预选上次的答案 */
@@ -2123,6 +2212,7 @@ var _noCrashOnce = false;   // 见 renderRound：续局恢复「已选完」状�
 var _noDecayOnce = false;   // 见 renderRound：续局重画同一回合时不再扣一次专注
 
 function startDay(){
+  clearSetup();         // 真开局了，六步草稿已经没有意义
   clearToast();         // 上一天/上一次开局的浮层不许跟到新的一天来
   clearResultSnapshot();   // 新的一天开始了，上一张结算页不再恢复
   S.resultSaved = false;
@@ -3096,6 +3186,7 @@ $('opts').addEventListener('click', function(ev){
     b.setAttribute('aria-pressed', b.classList.contains('sel') ? 'true' : 'false');
     beep(520,0.05,'sine',0.03);
     renderFoot();
+    saveSetup();   // 勾选/取消杠杆也要进草稿：选了两张再刷新，回来不该只剩空清单
     if(_keyMode && picked.length === st.multi){
       var nb = document.getElementById('nextStep');
       if(nb){ try{ nb.focus({preventScroll:true}); }catch(e){} }
@@ -3153,10 +3244,17 @@ $('dayOpts').addEventListener('click', function(ev){
 
 $('startBtn').addEventListener('click', function(){
   beep(760,0.1,'sine',0.05);
-  stepIdx = 0;
-  picked = []; leverSel = [];   // 全新一轮，不沿用上一局的勾选
+  // 有草稿（上次停在某一中间步）就接着那一步选，否则从头开始。
+  // 注意这里也清白天续局：玩家点「开始这一天」就是明确要开新的一天
+  var d = readSetupDraft();
   clearResume();
-  resetPicks();
+  if(d && applySetupDraft(d)){
+    picked = [];                     // renderStep 会按 stepIdx 重新算
+  }else{
+    stepIdx = 0;
+    picked = []; leverSel = [];
+    resetPicks();
+  }
   renderStep();
   show('screen-setup');
 });
@@ -3353,6 +3451,7 @@ $('againBtn').addEventListener('click', function(){
 });
 $('resetBtn').addEventListener('click', function(){
   stepIdx = 0; picked = []; leverSel = [];
+  clearSetup();
   resetPicks();
   // 「回到开头，重新来过」就是不再要这一局：白天的中途快照必须一起删掉。
   // 现在这条只在结算页出现（结算时已经 clearResume 过一次），所以看着没事；但只要哪天
@@ -3360,6 +3459,7 @@ $('resetBtn').addEventListener('click', function(){
   clearResume();
   renderStep();
   show('screen-intro');   // 回开场页：难度只在这里能改，别让玩家开局后锁死
+  renderDraftNote();
 });
 
 /* 键盘：白天 A/B/C 或 1/2/3；早上前九张数字 1-9，第十张起字母 A-H（卡面上的编号就是键） */
@@ -3505,6 +3605,9 @@ function tryRestoreResult(){
 
 /* 上次没打完就离开（切走被回收、刷新、误关）：直接回到那一回合 */
 (function tryResume(){
+  // 开场页那行「上次停在 03 / 06」必须在这里刷出来：下面「没有白天续局」时会直接 return，
+  // 写在整个 IIFE 末尾等于只在有续局的情形下才执行（等于永远不执行）
+  try{ renderDraftNote(); }catch(e0){}
   var loaded = loadResume();
   if(!loaded){ tryRestoreResult(); return; }
   var n = loaded.s, nv = loaded.v;
