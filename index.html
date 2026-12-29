@@ -622,6 +622,9 @@
     .pact p{font-size:12px;line-height:1.55}
     .stat{padding:6px 8px}
     .stat span.v{font-size:15px}
+    /* 320/280 宽下 4 列只剩 ~38px 给标签，「BOSS 进度」「最高连击」会被折成两行
+       （「度」「击」单独掉到第二行，四个数字也不在同一基线上）。改 2×2，标签一行放得下 */
+    .stats{grid-template-columns:1fr 1fr}
   }
   @media (max-height:460px) and (min-width:460px){
     #screen-result.on{display:grid;grid-template-columns:1.08fr 1fr;column-gap:20px;align-content:start}
@@ -2515,8 +2518,6 @@ function renderHUD(){
   hset('bFaith','x',pct(S.faith / 100));
   hset('bBoss','x',pct(S.bossHP / (S.bossMax || 100)));
   hset('hudHP','t',S.bossHP + ' / ' + S.bossMax);
-  // 这两条线对齐结算里真正会让这一天变成 D 的阈值（信念 ≤10、知行 ≤32 且进度 <45），
-  // 提前一格给信号：颜色常亮，且每天各说一次「为什么危险」
   // 阈值与结算真正生效的线一致：信念 ≤10 → D（提前到 15 给信号）、知行 ≤32 → 伤害最低档（buffSplit 同一条线）。
   // 用 HUD 常驻的颜色与 chip 说明，不用 toast：提示浮层会压住这一回合刚出现的文案
   var faithLow = S.faith <= 15;
@@ -2544,8 +2545,10 @@ function renderHUD(){
   hset('buffUnion','c','buff union' + (S.know >= 78 ? ' on' : ''));
   hset('buffSplit','c','buff split' + (S.know <= 32 ? ' on' : ''));
   hset('buffClear','c','buff clear' + (S.bossHP <= 0 ? ' on' : ''));
+  // faithLow 也要算进 anyBuff：只亮「信念见底」一个 chip 时，如果还挂着 .none（margin-top:0），
+  // chip 会被压到上面元素上
   var anyBuff = S.focus >= 85 || (S.combo >= 2 && S.focus >= 60) || S.energy <= 15 || S.crashNext || S.noise > 0
-             || S.know >= 78 || S.know <= 32 || S.bossHP <= 0;
+             || S.know >= 78 || S.know <= 32 || S.bossHP <= 0 || faithLow;
   hset('hudBuffs','c','buffs' + (anyBuff ? '' : ' none'));
 
   // 一天 15 格的进度轨：只在每格状态真的变了时才重写 class，避免每回合 15 次无意义 DOM 写
