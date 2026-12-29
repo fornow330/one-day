@@ -248,6 +248,9 @@
   .bar .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
   .bar span.n{font-size:10.5px;color:var(--dim)}
   .bar span.v{font-family:var(--mono);font-size:10.5px;color:#cfc6b8}
+  /* 信念 ≤15 / 知行 ≤36 是评级里掉 D 的两条线，光靠玩家自己盯数字来不及：先给颜色 */
+  .bar.low span.v,.knowrow.low span.v{color:#f08a6a}
+  .bar.low .track,.knowrow.low .track{box-shadow:0 0 0 1px rgba(217,96,59,.55),0 0 9px rgba(217,96,59,.20)}
   .track{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.09);overflow:hidden}
   .fill{position:relative;z-index:0;display:block;width:100%;height:100%;border-radius:2px;transform-origin:left center;transform:scaleX(0);transition:transform .45s cubic-bezier(.4,0,.2,1)}
   .fill.energy{background:linear-gradient(90deg,#7fb069,#a8cf8b)}
@@ -282,6 +285,7 @@
   .buff.noise{color:#b8a2d1;border:1px solid rgba(150,120,190,.45);background:rgba(150,120,190,.1)}
   .buff.union{color:#8fd3bd;border:1px solid rgba(79,156,134,.5);background:rgba(79,156,134,.12)}
   .buff.split{color:#e0a2a0;border:1px solid rgba(190,90,90,.45);background:rgba(190,90,90,.1)}
+  .buff.faithlow{color:#f0a58c;border:1px solid rgba(217,96,59,.5);background:rgba(217,96,59,.12)}
   .buff.clear{color:var(--amber);border:1px solid rgba(232,176,75,.5);background:rgba(232,176,75,.12)}
   .scene-tag.crisis{color:#e07a56}
 
@@ -1015,6 +1019,7 @@
         <span class="buff noise" id="buffNoise" title="每层杂念让伤害 −10%，最多 −30%；休息或陪伴会清掉一层（走神会加一层）">杂念 ×1</span>
         <span class="buff union" id="buffUnion" title="知行 ≥78：伤害 ×1.18">知行合一</span>
         <span class="buff split" id="buffSplit" title="知行 ≤32：伤害 ×0.78，硬推时还会掉信念">知行分裂</span>
+        <span class="buff faithlow" id="buffFaithLow" title="信念 ≤15：收工时 ≤10、BOSS 又没打空，这一天只能是 D——趁早用杠杆把它拉回来">信念见底</span>
         <span class="buff clear" id="buffClear">已通关</span>
       </div>
       <div class="dayline" title="今天 15 个回合。颜色偏红、稍微冒出一点的几格是可能来突发的 11:30 / 14:00 / 17:20（每次约一半概率，摇过没来就退回普通格）"><span class="rl" aria-hidden="true">今天</span><div class="dayrail" id="dayRail" aria-hidden="true"></div></div>
@@ -2510,6 +2515,14 @@ function renderHUD(){
   hset('bFaith','x',pct(S.faith / 100));
   hset('bBoss','x',pct(S.bossHP / (S.bossMax || 100)));
   hset('hudHP','t',S.bossHP + ' / ' + S.bossMax);
+  // 这两条线对齐结算里真正会让这一天变成 D 的阈值（信念 ≤10、知行 ≤32 且进度 <45），
+  // 提前一格给信号：颜色常亮，且每天各说一次「为什么危险」
+  // 阈值与结算真正生效的线一致：信念 ≤10 → D（提前到 15 给信号）、知行 ≤32 → 伤害最低档（buffSplit 同一条线）。
+  // 用 HUD 常驻的颜色与 chip 说明，不用 toast：提示浮层会压住这一回合刚出现的文案
+  var faithLow = S.faith <= 15;
+  hset('pbFaith','c','bar' + (faithLow ? ' low' : ''));
+  hset('pbKnow','c','knowrow' + ((S.know <= 32) ? ' low' : ''));
+  hset('buffFaithLow','c','buff faithlow' + (faithLow ? ' on' : ''));
   hset('hudRound','t','回合 ' + Math.min(S.round + 1, ROUNDS.length) + ' / ' + ROUNDS.length + (S.diff === 'hard' ? ' · 硬核' : ''));
   // 读屏用户也能听到资源数值
   hset('pbEnergy','a',clamp(S.energy)); hset('pbEnergy','vt',clamp(S.energy) + ' / 100');
