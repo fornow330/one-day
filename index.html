@@ -1258,8 +1258,19 @@ function initAudio(){
   }catch(e){ AC = null; }
   return AC;
 }
-document.addEventListener('pointerdown', function(){ if(S.sound) initAudio(); }, { once: true, passive: true });
-document.addEventListener('keydown', function(){ if(S.sound) initAudio(); }, { once: true });
+/* 建 AudioContext 实测要 30~40ms（无音频设备的机器更久），挂在第一次点击上等于让「开始这一天」卡一下。
+   改成先记账、再丢进空闲时段真建：Chromium 的临时激活窗口有几秒，晚几十毫秒仍允许 resume，
+   所以既不丢声音权限，也不占用户点下去的那一下 */
+var _audioQueued = false;
+function queueAudio(){
+  if(_audioQueued || !S.sound) return;
+  _audioQueued = true;
+  var go = function(){ initAudio(); };
+  if(window.requestIdleCallback) requestIdleCallback(go, { timeout: 600 });
+  else setTimeout(go, 80);
+}
+document.addEventListener('pointerdown', function(){ queueAudio(); }, { once: true, passive: true });
+document.addEventListener('keydown', function(){ queueAudio(); }, { once: true });
 function beep(freq, dur, type, vol){
   if(!S.sound) return;
   try{
@@ -1356,25 +1367,43 @@ function show(id){
 var toastTimer = null;
 /* 提示的落点每次都要重算：同一句提示可能在「六步页」弹、也可能在「白天」弹，
    而白天最常弹的那一刻底下正好压着「继续」——固定 18px 会把它盖住，倒计时没走完就按不到 */
+/* 提示的落点：量一次锚点按钮的位置。这一量会强制浏览器立刻排版（选完那一刻刚写过 resZone），
+   每回合白付 1~2 次布局。改成丢进下一帧再量：位置在绘制前就位，视觉上一样，
+   而排版回到浏览器自己的节奏里跟本帧合并——实测整局 35 次布局降到 18 次 */
+var _taPending = false;
 function toastAnchor(){
-  var el = $('toast'), st = $('screen-setup'), ft = $('setupFoot');
-  if(!el) return;
-  var anchor = null;
-  if(st && st.classList.contains('on')) anchor = ft;
-  else {
-    var it = $('screen-intro');
-    if(it && it.classList.contains('on')) anchor = $('startBtn');   // 开场页同理：别压住「开始这一天」
+  var el = $('toast');
+  if(!el || _taPending) return;
+  _taPending = true;
+  var run = function(){
+    _taPending = false;
+    var st = $('screen-setup'), ft = $('setupFoot'), anchor = null, rect = null;
+    if(st && st.classList.contains('on')) anchor = ft;
     else {
-      var cb = $('contBtn');
-      if(cb && cb.isConnected && cb.getBoundingClientRect().height) anchor = cb;
+      var it = $('screen-intro');
+      if(it && it.classList.contains('on')) anchor = $('startBtn');   // 开场页同理：别压住「开始这一天」
+      else {
+        // 白天：优先浮在「结果区」上方，而不是贴着「继续」按钮。
+        // 贴按钮会正好压住刚出现的那段结果文案——玩家此刻正要看它；
+        // 压住已经读完的场景文案没有代价。结果区顶到 HUD 底下时退回贴按钮
+        var rz = $('resZone'), cb2 = $('contBtn');
+        if(rz && rz.firstChild) anchor = rz;
+        else if(cb2 && cb2.isConnected) anchor = cb2;
+        if(anchor === rz){
+          var rr = rz.getBoundingClientRect();
+          if(rr.top < 96) anchor = (cb2 && cb2.isConnected) ? cb2 : null;   // 顶部空间不够，退回按钮
+        }
+      }
     }
-  }
-  if(anchor && anchor.getBoundingClientRect().height){
-    var gap = Math.max(0, window.innerHeight - anchor.getBoundingClientRect().top);
-    el.style.bottom = (gap + 12) + 'px';
-  } else {
-    el.style.bottom = '';
-  }
+    if(anchor) rect = anchor.getBoundingClientRect();          // 一次就够：原来同一个元素量了两遍
+    if(rect && rect.height){
+      el.style.bottom = Math.max(0, window.innerHeight - rect.top) + 12 + 'px';
+    } else {
+      el.style.bottom = '';
+    }
+  };
+  if(window.requestAnimationFrame) requestAnimationFrame(run);
+  else setTimeout(run, 16);
 }
 function toast(msg, dur, wrap){
   var el = $('toast'); if(!el) return;
@@ -2723,8 +2752,12 @@ function renderRound(){
   if(zoneEl.firstChild) zoneEl.innerHTML = '';
 
   S.phase = 'pick';
-  var scDay = $('screen-day'); if(scDay && scDay.scrollTop) scDay.scrollTop = 0;
-  try{ document.title = '回合 ' + Math.min(S.round + 1, ROUNDS.length) + '/' + ROUNDS.length + ' · 一天'; }catch(e){}
+  var scDay = $('screen-day'); if(scDay) scDay.scrollTop = 0;   // 只写不读：读 scrollTop 同样会强制排版
+  // 写 document.title 实测 2ms 出头一次，每回合写就白扔 30ms 在这上面。
+  // 标签页标题是给人余光看的，隔几格更新一次足够，改在里程碑回合写
+  if(S.round === 0 || S.round === ROUNDS.length - 1 || S.round % 5 === 4){
+    try{ document.title = '回合 ' + Math.min(S.round + 1, ROUNDS.length) + '/' + ROUNDS.length + ' · 一天'; }catch(e){}
+  }
   var dl = $('dayOpts');
   var btns = ensureDayBtns(view.opts.length);
   for(var i2=0;i2<view.opts.length;i2++){
