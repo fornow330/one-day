@@ -1353,7 +1353,11 @@ function nbTight(str){ return String(str).replace(/ (?=[+\u2212])/g, '\u00A0'); 
 function dsHtml(str){
   /* 只认四条资源名：写成「空格前的一整串」时，「精力消耗更少（约 −15%）」会把「精力消耗更少（约 −15%」
      整段包成不可断行，280 宽下比卡片宽 78px 顶出右边界；写成「2~4 个汉字」又会把「额外再 +4」「时伤害再 +10」包起来 */
-  return esc(String(str)).replace(/(精力|专注|信念|知行)[ \u00A0]([+\u2212]\d+)/g, '<span class="ch">$1 $2</span>');
+  var h = esc(String(str)).replace(/(精力|专注|信念|知行)[ \u00A0]([+\u2212]\d+)/g, '<span class="ch">$1 $2</span>');
+  /* 「精力 −4 · 专注 −16」在 280 宽下会折行，而折点正好落在「·」前面，
+     于是第二行以「· 信念 −5」开头——中文排版里最扎眼的一种断行。
+     把分隔符前的空格换成不换行空格：只能断在「·」之后，行首永远是「信念 −5」 */
+  return h.replace(/ · (?=<span class="ch">)/g, '\u00A0· ');
 }
 var _screens = null;
 /* 每个屏对应一句标签页标题：切屏时同步，避免回到开场页还挂着上一局的「回合 15/15」 */
@@ -1513,7 +1517,8 @@ function slotText(id){
   var m = questSlotView(), ts = m[id] || [];
   if(!ts.length) return '';
   var base = ts.length === 1 ? ('只在 ' + ts[0] + ' 一次') : (ts.length + ' 次机会');
-  if(crisisTagIds()[id]) base += ' · 突发里也可能补一次';
+  // 同上：这一串也会折行，别让「·」掉到行首
+  if(crisisTagIds()[id]) base += '\u00A0· 突发里也可能补一次';
   return base;
 }
 /* 突发会把 11:30 / 14:00 / 17:20 这三个回合整张换掉，连杠杆标签一起换掉。
