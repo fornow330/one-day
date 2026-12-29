@@ -1320,18 +1320,20 @@ function show(id){
   $(id).scrollTop = 0;
 }
 var toastTimer = null;
-function toast(msg, dur, wrap){
-  var el = $('toast'); if(!el) return;
-  el.textContent = msg;
-  el.className = 'toast' + (wrap ? ' wrap' : '') + ' on';
-  /* 六步页的底部按钮是吸底的，提示的固定 18px 会被它盖住，而按钮高度随字号/安全区变化（320 上 53px、412 上 65px），
-     写死偏移必然有一档压住——每次弹之前按按钮真实位置算一次 */
-  var st = $('screen-setup'), ft = $('setupFoot');
+/* 提示的落点每次都要重算：同一句提示可能在「六步页」弹、也可能在「白天」弹，
+   而白天最常弹的那一刻底下正好压着「继续」——固定 18px 会把它盖住，倒计时没走完就按不到 */
+function toastAnchor(){
+  var el = $('toast'), st = $('screen-setup'), ft = $('setupFoot');
+  if(!el) return;
   var anchor = null;
   if(st && st.classList.contains('on')) anchor = ft;
   else {
     var it = $('screen-intro');
     if(it && it.classList.contains('on')) anchor = $('startBtn');   // 开场页同理：别压住「开始这一天」
+    else {
+      var cb = $('contBtn');
+      if(cb && cb.isConnected && cb.getBoundingClientRect().height) anchor = cb;
+    }
   }
   if(anchor && anchor.getBoundingClientRect().height){
     var gap = Math.max(0, window.innerHeight - anchor.getBoundingClientRect().top);
@@ -1339,6 +1341,14 @@ function toast(msg, dur, wrap){
   } else {
     el.style.bottom = '';
   }
+}
+function toast(msg, dur, wrap){
+  var el = $('toast'); if(!el) return;
+  el.textContent = msg;
+  el.className = 'toast' + (wrap ? ' wrap' : '') + ' on';
+  /* 六步页的底部按钮是吸底的，提示的固定 18px 会被它盖住，而按钮高度随字号/安全区变化（320 上 53px、412 上 65px），
+     写死偏移必然有一档压住——每次弹之前按按钮真实位置算一次 */
+  toastAnchor();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ el.classList.remove('on'); }, dur || 2100);
 }
@@ -2751,6 +2761,9 @@ function choose(opt){
   else if(oKind === 'push' && dK <= -4) toast('这一下不算「做到」：专注低于 40 或精力 ≤12 时硬撑，知行反着掉（' + sgn(dK) + '）', 3000, true);
 
   renderHUD(); renderQuests();
+  // 上一句提示还在屏上（醒来那段 3.4 秒的长句最常见）：这一刻「继续」刚出现，
+  // 得把提示重新抬到它上方，否则它一直停在固定位置压着按钮
+  var tt = $('toast'); if(tt && tt.classList.contains('on')) toastAnchor();
   saveResume();   // 存下「已选完、正在看后果」这一步，刷新不必重选
 
 }
@@ -3040,7 +3053,7 @@ function renderResult(){
     S.pactShort = (R.total <= 0) ? ''
       : (!undone.length || R.doneN >= R.total) ? '三张杠杆全中'
       : ('还剩 ' + undone.length + ' 张没动：' + undone.slice(0,2).map(function(q){ return '「' + q.t + '」'; }).join('')
-         + (undone.length > 2 ? ' 等' : ''));
+         + (undone.length > 2 ? '等' : ''));
     if(R.total <= 0){
       // 存档里杠杆全丢了的极端情况：别在这里抛错（外层虽然兜得住，但会变成白页那一套）
       html = '今天没有设置杠杆。明天开局选三张，让一天有个具体的落点。';
@@ -3180,7 +3193,7 @@ $('opts').addEventListener('click', function(ev){
       if(cf){ toast(cf, 3200, true); return; }
       picked.push(idx); b.classList.add('sel');
     }
-    else { toast('最多选 ' + st.multi + ' 个'); return; }
+    else { toast('已经选满 ' + st.multi + ' 张——先点掉一张，再选这张', 2400); return; }
     leverSel = picked.slice();
     b.querySelector('.tick').textContent = b.classList.contains('sel') ? '✓' : '';
     b.setAttribute('aria-pressed', b.classList.contains('sel') ? 'true' : 'false');
