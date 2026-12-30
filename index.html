@@ -1898,9 +1898,30 @@ function renderRedeem(h){
   }
   if(owed < 2 || !days){ el.className = 'redeem off'; el.textContent = ''; return; }
   var pct = Math.round(hit / owed * 100);
+  // 老是还不上的是哪几张：同一张在最近几局里被欠两次以上才点名，
+  // 只说「57%」会让人知道欠，但不知道该先动哪一张
+  var tally = {}, order = [], j, id, arr;
+  for(i=0; i<h.length; i++){
+    r = h[i];
+    if(!r || !Array.isArray(r.uq)) continue;
+    arr = r.uq;
+    for(j=0; j<arr.length; j++){
+      id = arr[j];
+      if(typeof id !== 'string' || !qById(id)) continue;
+      if(!tally[id]){ tally[id] = 0; order.push(id); }
+      tally[id]++;
+    }
+  }
+  var worst = order.filter(function(k){ return tally[k] >= 2; })
+    .sort(function(a,b){ return tally[b] - tally[a]; }).slice(0,2);
   el.className = 'redeem';
   el.innerHTML = '最近 ' + days + ' 局：昨天欠的 <b>' + owed + '</b> 张里兑现了 <b>' + hit + '</b> 张'
-    + '（<b>' + pct + '%</b>）';
+    + '（<b>' + pct + '%</b>）'
+    + (worst.length
+      ? '<br>老还不上：' + worst.map(function(k){
+          return '「' + esc((qById(k) || {}).t || k) + '」<b>×' + tally[k] + '</b>';
+        }).join('')
+      : '');
 }
 /* 「上次说」：把上一局（不是今天那一局）结算时留下的那句契约，原样贴回开场页。
    隔了一夜再打开，玩家能看到昨天答应自己的是哪一张，而不是从零开始再选一遍。
