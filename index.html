@@ -157,6 +157,10 @@
   /* 「上次说」：一行带昨天没做完的那张杠杆，接在三次历史下面，颜色比正文淡一档 */
   .lastpact{font-size:11px;line-height:1.55;color:#9a938a;margin:6px 0 0;padding-left:8px;border-left:2px solid rgba(232,176,75,.35)}
   .lastpact b{color:#d9ccae;font-weight:500}
+  /* 兑现率：一串数字里只让「兑现了几张」显眼，其余压回灰色，别抢首屏 */
+  .redeem{font-size:11px;line-height:1.5;color:#8e8578;margin:5px 0 0;padding-left:8px;border-left:2px solid rgba(232,176,75,.22)}
+  .redeem b{color:#d9ccae;font-weight:600}
+  .redeem.off{display:none}
   .lastpact.off{display:none}
 
   /* ===== 按钮 ===== */
@@ -923,6 +927,8 @@
       <ul id="histList"></ul>
       <div class="spark" id="histSpark" role="img" aria-label=""></div>
       <p class="lastpact off" id="lastPact"></p>
+      <!-- 兑现率：最近 7 局里「昨天欠的几张」总共欠了多少、兑现了多少。只统计真记过账的局 -->
+      <p class="redeem off" id="redeemStat"></p>
     </div>
 
     <div class="diffrow" id="diffRow">
@@ -1874,6 +1880,27 @@ function renderHist(){
   $('histList').innerHTML = html;
   renderSpark(h);
   renderLastPact(h);
+  renderRedeem(h);
+}
+/* 兑现率：最近 7 局里，昨天欠下的杠杆一共几张、今天真勾掉了几张。
+   只统计 od/ok 都像样的那几条（老档、坏档直接跳过），欠账总数不到 2 张就整行不显示——
+   一张的百分比没有意义，还会让人以为系统在拿他做考核。 */
+function renderRedeem(h){
+  var el = $('redeemStat');
+  if(!el) return;
+  var owed = 0, hit = 0, days = 0, i, r, od, ok;
+  for(i=0; i<h.length; i++){
+    r = h[i];
+    if(!r || typeof r !== 'object') continue;
+    od = num(r.od, NaN); ok = num(r.ok, NaN);
+    if(!isFinite(od) || !isFinite(ok) || od <= 0 || ok < 0 || ok > od) continue;
+    owed += od; hit += ok; days++;
+  }
+  if(owed < 2 || !days){ el.className = 'redeem off'; el.textContent = ''; return; }
+  var pct = Math.round(hit / owed * 100);
+  el.className = 'redeem';
+  el.innerHTML = '最近 ' + days + ' 局：昨天欠的 <b>' + owed + '</b> 张里兑现了 <b>' + hit + '</b> 张'
+    + '（<b>' + pct + '%</b>）';
 }
 /* 「上次说」：把上一局（不是今天那一局）结算时留下的那句契约，原样贴回开场页。
    隔了一夜再打开，玩家能看到昨天答应自己的是哪一张，而不是从零开始再选一遍。
@@ -3255,6 +3282,8 @@ function renderResult(){
   else{
     // 先把「昨天欠下的那几张」对着今天的账核一遍，再写历史：
     // 写完之后历史里就有今天了，回头再找「上一次」会找到自己
+    // 顺带记下 owedN（昨天欠几张）/ hitN（今天兑现几张）：开场页那行「兑现率」就是把这七条加起来
+    var owedN = 0, hitN = 0;
     if(typeof S.promise !== 'string'){
       var pk = null, ph = loadHist();
       for(var pi=0; pi<ph.length; pi++){
@@ -3267,11 +3296,13 @@ function renderResult(){
         S.promise = '';
       }else{
         var hit = [], miss = [];
+        owedN = puq.length;
         for(var ui=0; ui<puq.length; ui++){
           var uq = puq[ui], nm = (qById(uq) || {}).t || uq;
           if(S.quests.indexOf(uq) >= 0 && S.done[uq]) hit.push(nm);
           else miss.push(nm);
         }
+        hitN = hit.length;
         S.promise = hit.length
           ? ('兑现了：<b>' + hit.map(esc).join('</b>、<b>') + '</b>'
              + (miss.length ? '；还欠 ' + miss.map(function(t){ return '「' + esc(t) + '」'; }).join('') : '。今天欠的还清了。'))
@@ -3286,7 +3317,7 @@ function renderResult(){
     var uqToday = [];
     for(var qi2=0; qi2<S.quests.length; qi2++){ var qq = S.quests[qi2]; if(!S.done[qq]) uqToday.push(qq); }
     saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN,
-      know:S.know, d:S.diff, st:todayStamp(), pk:S.pactShort || '', uq:uqToday});
+      know:S.know, d:S.diff, st:todayStamp(), pk:S.pactShort || '', uq:uqToday, od:owedN, ok:hitN});
   }
   var prEl = $('resPromise');
   if(prEl){
