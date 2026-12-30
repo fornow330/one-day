@@ -378,6 +378,9 @@
   .sblist li{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;line-height:1.9;color:#b0a798}
   .sblist li b{font-family:var(--mono);font-weight:400;color:var(--text);flex:0 0 auto}
   .sblist li b.pen{color:#d9714f}
+  /* 账本里「今天没勾上」的那张压暗一档：颜色之外还有字（「今天没动」），不靠颜色单独说事 */
+  .sblist li.dim{color:var(--dim)}
+  .sblist li.dim b{color:var(--dim)}
   .sblist li.total{border-top:1px solid var(--line-soft);margin-top:4px;padding-top:5px;color:var(--text)}
   .sblist li.total b{font-size:13px}
   .pact{border:1px solid rgba(232,176,75,.28);border-radius:13px;padding:12px;background:linear-gradient(180deg,rgba(232,176,75,.07),rgba(232,176,75,.02));margin:0 0 12px}
@@ -1086,6 +1089,13 @@
            一整天过去没人再提，两边接不上 -->
       <div class="note" id="resPromiseRow" style="display:none"><span class="k">昨天答应自己的</span><span class="v" id="resPromise">—</span></div>
     </div>
+    <!-- 三张杠杆今天各打出多少：三张里总有一张是白选的，但结算只写「2 / 3」，
+         玩家不知道少的是哪张、值多少。这里按伤害排开，做没做掉一眼可见 -->
+    <details class="scorebox" id="qLedgerBox" style="display:none">
+      <summary><span>三张杠杆各打出多少</span><span class="sb" id="qLedgerSum"></span></summary>
+      <ul class="sblist" id="qLedgerList"></ul>
+      <p class="loglg">同一手里勾掉两张时，这一手的伤害对半分给它们。这只是账本，不参与算分。</p>
+    </details>
     <div class="stats">
       <div class="stat"><span class="k">BOSS 进度</span><span class="v" id="sBoss">0<small>%</small></span></div>
       <div class="stat"><span class="k">杠杆完成</span><span class="v" id="sQuest">0<small>/3</small></span></div>
@@ -2506,6 +2516,9 @@ function startDay(){
   // 当天选项顺序的盐值：不用 Math.random，免得把后面危机回合的骰子挪一位（危机布局保持不变）；
   // 同一天里所有回合都用这个盐值，所以刷新、续局、重渲染拿到的顺序完全一致。下次开新的一天换一个。
   S.salt = Math.floor(Date.now() % 4294967296);
+  // 三张杠杆各自打掉多少血：只做展示，不进任何公式。放进 S 才会跟着续局一起存。
+  // qDmgOn 是「这一局有账本」的标记：老档没有它，结算页要整块隐藏，而不是写一排 0
+  S.qDmg = {}; S.qDmgOn = 1;
   $('hudBoss').textContent = 'BOSS · ' + ((S.boss && S.boss.name) || '未设定');
   show('screen-day');
   $('screen-day').scrollTop = 0;
@@ -2955,6 +2968,9 @@ function choose(opt){
   var oKind = typeof opt.kind === 'string' ? opt.kind : '';
   S.phase = 'settle';
   beep(620,0.08,'triangle',0.05);
+  // 这一手会勾掉哪几张：记之前先拍个快照，记完只认「新变成 true 的」
+  var _donePre = {}, _dk;
+  for(_dk in S.done) if(S.done.hasOwnProperty(_dk) && S.done[_dk]) _donePre[_dk] = 1;
   var r = applyE(oe, Array.isArray(opt.tags) ? opt.tags : [], oKind);
 
   var zone = $('resZone');
@@ -2966,6 +2982,21 @@ function choose(opt){
   S.log[S.round] = {t:(ROUNDS[S.round] || {}).time || '', lb:opt.lb || '', kind:oKind, hp:dHP,
                     c:(VIEW && VIEW.crisis) ? 1 : 0};
   var dE = S.energy - r.before.e, dF = S.focus - r.before.f, dA = S.faith - r.before.fa;
+
+  // 勾掉的张数可能不止一张（同一手里带两个标签），伤害对半分，余数给排在前面的那张：
+  // 各记全额的话三张加起来会比 BOSS 掉的血多，反而看不懂
+  try{
+    var _newQ = [];
+    for(_dk in S.done) if(S.done.hasOwnProperty(_dk) && S.done[_dk] && !_donePre[_dk]) _newQ.push(_dk);
+    if(_newQ.length && dHP > 0){
+      if(!S.qDmg || typeof S.qDmg !== 'object') S.qDmg = {};
+      var _each = Math.floor(dHP / _newQ.length), _rest = dHP - _each * _newQ.length, _i;
+      for(_i = 0; _i < _newQ.length; _i++){
+        var _add = _each + (_i < _rest ? 1 : 0);
+        S.qDmg[_newQ[_i]] = Math.max(0, Math.round(num(S.qDmg[_newQ[_i]], 0))) + _add;
+      }
+    }
+  }catch(e){}
 
   var critHit = dHP > 0 && dHP >= (S.bossMax || 100) * 0.10;
   if(dHP > 0) d += '<span class="chip up">BOSS −' + dHP + '</span>';
@@ -3433,6 +3464,7 @@ function renderResult(){
     if(S.promise){ prEl.innerHTML = S.promise; if(prRow) prRow.style.display = ''; }
     else { prEl.textContent = ''; if(prRow) prRow.style.display = 'none'; }
   }
+  renderQLedger();
   // 结算眉标带一句「最好多少分」：一天一局，没有对比就看不出自己在往哪走。
   // 「最好」取的是只增不减的历史最高分（BKEY），不是历史那 7 条里的最大值——
   // 后者会在第 8 局之后把第 1 局掉出去，「最好」反而往下走。
@@ -3452,6 +3484,53 @@ function renderResult(){
   try{ setBestScore(Math.max(prevBest, R.score)); }catch(e){}
   renderHist();
   renderLog();
+}
+
+/* 账本的读入清洗：续局与「刷新回到结算页」两条恢复路径都用它。
+   只认 QUESTS 里认得的 id、只认正数——坏值会让结算页写出「−NaN 血」 */
+function cleanQDmg(src){
+  var out = {}, k, v;
+  if(!src || typeof src !== 'object') return out;
+  for(k in src){
+    if(!src.hasOwnProperty(k)) continue;
+    if(typeof k !== 'string' || !qById(k)) continue;
+    v = num(src[k], 0);
+    if(isFinite(v) && v > 0) out[k] = Math.round(v);
+  }
+  return out;
+}
+
+/* 三张杠杆的账本：谁打的、谁没打、谁只蹭了一下。
+   按伤害降序，做没做掉用文字说清（不靠颜色），没打出手的一律 0 血但要写明「没做掉」还是「做了没带伤害」。 */
+function renderQLedger(){
+  var box = $('qLedgerBox'), ul = $('qLedgerList'), sum = $('qLedgerSum');
+  if(!box || !ul) return;
+  var q = Array.isArray(S.quests) ? S.quests : [];
+  var m = (S.qDmg && typeof S.qDmg === 'object') ? S.qDmg : {};
+  var rows = [], i, id, v, done;
+  for(i = 0; i < q.length; i++){
+    id = q[i];
+    if(typeof id !== 'string' || !qById(id)) continue;
+    v = Math.max(0, Math.round(num(m[id], 0)));
+    done = !!S.done[id];
+    rows.push({id:id, t:(qById(id) || {}).t || id, v:v, done:done});
+  }
+  // 这一局没有账本（老档）：整块隐藏，别写一排 0 冤枉人
+  if(!rows.length || !S.qDmgOn){ box.style.display = 'none'; return; }
+  rows.sort(function(a, b){ return b.v - a.v || (a.done === b.done ? 0 : (a.done ? -1 : 1)); });
+  var html = '', total = 0, doneN = 0;
+  for(i = 0; i < rows.length; i++){
+    total += rows[i].v;
+    if(rows[i].done) doneN++;
+    var note = rows[i].done
+      ? (rows[i].v > 0 ? ('−' + rows[i].v + ' 血') : '做掉了，这一手没带伤害')
+      : (rows[i].v > 0 ? ('−' + rows[i].v + ' 血 · 今天没勾上') : '今天没动');
+    html += '<li' + (rows[i].done ? '' : ' class="dim"') + '><span>' + esc(rows[i].t) + '</span><b>'
+         +  esc(note) + '</b></li>';
+  }
+  ul.innerHTML = html;
+  if(sum) sum.textContent = doneN + ' / ' + rows.length + ' · 合计 −' + total;
+  box.style.display = '';
 }
 
 /* 结算页的「今天是怎么过的」：15 个回合各选了什么，一行一条，颜色区分硬推/走神/看攻略/恢复。
@@ -4242,6 +4321,10 @@ function tryRestoreResult(){
     }
     S.quests = qs;
     S.done = (n.done && typeof n.done === 'object') ? n.done : {};
+    // 账本走的是和续局同一个清洗函数：这条恢复路径当初漏掉了它，
+    // 结果刷新结算页后三张杠杆的账本变成一排 0（qledger.py 抓到）
+    S.qDmg = cleanQDmg(n.qDmg);
+    S.qDmgOn = (n.qDmgOn === 1 || Object.keys(S.qDmg).length) ? 1 : 0;
     S.round = Math.max(0, Math.min(14, Math.round(num(n.round, 14))));
     S.best = (n.best && typeof n.best.t === 'string' && typeof n.best.v === 'number' && isFinite(n.best.v)) ? {v:n.best.v, t:n.best.t} : null;
     S.worst = (n.worst && typeof n.worst.t === 'string' && typeof n.worst.v === 'number' && isFinite(n.worst.v)) ? {v:n.worst.v, t:n.worst.t} : null;
@@ -4317,6 +4400,9 @@ function tryRestoreResult(){
     S.quests = n.quests.slice();   // 先照抄，下面统一归一化（去重/剔无效/补足三张/截断）
     normalizeQuests();
     S.done = (n.done && typeof n.done === 'object') ? n.done : {};
+    S.qDmg = cleanQDmg(n.qDmg);
+    // 老档（这一版之前存的）没有标记：宁可整块隐藏，也不要拿一排 0 冒充账本
+    S.qDmgOn = (n.qDmgOn === 1 || Object.keys(S.qDmg).length) ? 1 : 0;
     // 归一化可能把清单换成别的卡：done 里遗留的旧键会让新补进来的卡一开局就显示成「已完成」
     for(var dk in S.done){ if(S.done.hasOwnProperty(dk) && S.quests.indexOf(dk) < 0) delete S.done[dk]; }
     S.round = Math.max(0, Math.min(14, Math.round(num(n.round, 0))));
