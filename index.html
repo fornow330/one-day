@@ -1102,6 +1102,12 @@
       <div class="stat"><span class="k">最高连击</span><span class="v" id="sCombo">0<small>连</small></span></div>
       <div class="stat"><span class="k">信念</span><span class="v" id="sFaith">0</span></div>
     </div>
+    <!-- 最近几局的横切面：一局一天的评分看不出趋势，「我最近到底在往哪走」要放在一起才看得出 -->
+    <details class="scorebox" id="weekBox" style="display:none">
+      <summary><span>最近这几局</span><span class="sb" id="weekSum"></span></summary>
+      <ul class="sblist" id="weekList"></ul>
+      <p class="loglg">含今天；上面「和最近比」是跟今天之前的几局比，两个均分本就不该相等。「最容易掉」＝被欠两次以上。</p>
+    </details>
     <details class="scorebox" id="scoreBox">
       <summary><span>这个分数是怎么算的</span><span class="sb" id="scoreSum"></span></summary>
       <ul class="sblist" id="scoreList"></ul>
@@ -3465,6 +3471,7 @@ function renderResult(){
     else { prEl.textContent = ''; if(prRow) prRow.style.display = 'none'; }
   }
   renderQLedger();
+  renderWeek();
   // 结算眉标带一句「最好多少分」：一天一局，没有对比就看不出自己在往哪走。
   // 「最好」取的是只增不减的历史最高分（BKEY），不是历史那 7 条里的最大值——
   // 后者会在第 8 局之后把第 1 局掉出去，「最好」反而往下走。
@@ -3484,6 +3491,64 @@ function renderResult(){
   try{ setBestScore(Math.max(prevBest, R.score)); }catch(e){}
   renderHist();
   renderLog();
+}
+
+/* 最近这几局：平均分、三张杠杆的完成率、最容易掉的那一张。
+   数据全部来自 history（loadHist），不新增任何字段——所以刷新结算页天然一致，
+   不需要在三条恢复路径里再抄一份。 */
+function renderWeek(){
+  var box = $('weekBox'), ul = $('weekList'), sum = $('weekSum');
+  if(!box || !ul) return;
+  var h = [], all;
+  try{ all = loadHist(); }catch(e){ all = []; }
+  if(Array.isArray(all)) h = all.slice(0, 7);
+  // 一局看不出趋势：只有一天历史时整块不出现
+  var rows = [], i, r, sc, dn;
+  for(i = 0; i < h.length; i++){
+    r = h[i];
+    if(!r || typeof r !== 'object') continue;
+    sc = num(r.score, NaN); dn = num(r.done, NaN);
+    rows.push({sc: isFinite(sc) ? sc : null, dn: isFinite(dn) ? Math.max(0, Math.min(3, Math.round(dn))) : null,
+               g: String(r.grade || ''), uq: Array.isArray(r.uq) ? r.uq : []});
+  }
+  if(rows.length < 2){ box.style.display = 'none'; return; }
+
+  var sSum = 0, sN = 0, dSum = 0, dN = 0, perfect = 0, tally = {}, order = [];
+  for(i = 0; i < rows.length; i++){
+    if(rows[i].sc !== null){ sSum += rows[i].sc; sN++; }
+    if(rows[i].dn !== null){ dSum += rows[i].dn; dN++; if(rows[i].dn === 3) perfect++; }
+    for(var j = 0; j < rows[i].uq.length; j++){
+      var id = rows[i].uq[j];
+      if(typeof id !== 'string' || !qById(id)) continue;
+      if(!tally[id]){ tally[id] = 0; order.push(id); }
+      tally[id]++;
+    }
+  }
+  var html = '';
+  if(sN){
+    var mean = Math.round(sSum / sN);
+    var best = 0, bestN = 0;
+    for(i = 0; i < rows.length; i++) if(rows[i].sc !== null && rows[i].sc > best){ best = rows[i].sc; }
+    html += '<li><span>最近 ' + sN + ' 局平均分</span><b>' + mean + '</b></li>';
+    html += '<li><span>其中最高</span><b>' + best + '</b></li>';
+  }
+  if(dN){
+    var pct = Math.round(dSum / (dN * 3) * 100);
+    html += '<li><span>三张杠杆的完成率</span><b>' + pct + '%</b></li>';
+    html += '<li><span>三张全中的局数</span><b>' + perfect + ' / ' + dN + '</b></li>';
+  }
+  var worst = order.filter(function(k){ return tally[k] >= 2; })
+    .sort(function(a, b){ return tally[b] - tally[a] || (a < b ? -1 : 1); }).slice(0, 1);
+  if(worst.length){
+    var wid = worst[0];
+    html += '<li class="dim"><span>最容易掉的一张</span><b>「' + esc((qById(wid) || {}).t || wid) + '」×' + tally[wid] + '</b></li>';
+  }
+  if(!html){ box.style.display = 'none'; return; }
+  ul.innerHTML = html;
+  // 写「含今天」三个字是必须的：上面那行「和最近比」的基线是「今天之前」的几局，
+  // 两处都写「最近 N 局均分」而数字不同，看着就像算错了
+  if(sum) sum.textContent = '含今天 ' + rows.length + ' 局';
+  box.style.display = '';
 }
 
 /* 账本的读入清洗：续局与「刷新回到结算页」两条恢复路径都用它。
