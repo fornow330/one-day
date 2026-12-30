@@ -377,6 +377,10 @@
   .sblist{list-style:none;margin:0;padding:8px 12px 2px}
   .sblist li{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;line-height:1.9;color:#b0a798}
   .sblist li b{font-family:var(--mono);font-weight:400;color:var(--text);flex:0 0 auto}
+  /* 「最近这几局」顶部那句判断：比一排数字更难躲，所以只用实测差值和方向词，不猜原因 */
+  .weektrend{margin:9px 12px 0;padding:8px 10px;border-left:2px solid var(--amber);
+    background:rgba(255,255,255,.025);border-radius:0 7px 7px 0;
+    font-size:11.5px;line-height:1.75;color:#d8cfc0}
   .sblist li b.pen{color:#d9714f}
   /* 账本里「今天没勾上」的那张压暗一档：颜色之外还有字（「今天没动」），不靠颜色单独说事 */
   .sblist li.dim{color:var(--dim)}
@@ -1105,6 +1109,7 @@
     <!-- 最近几局的横切面：一局一天的评分看不出趋势，「我最近到底在往哪走」要放在一起才看得出 -->
     <details class="scorebox" id="weekBox" style="display:none">
       <summary><span>最近这几局</span><span class="sb" id="weekSum"></span></summary>
+      <p class="weektrend" id="weekTrend" style="display:none"></p>
       <ul class="sblist" id="weekList"></ul>
       <p class="loglg">含今天；上面「和最近比」是跟今天之前的几局比，两个均分本就不该相等。「最容易掉」＝被欠两次以上。</p>
     </details>
@@ -3493,6 +3498,51 @@ function renderResult(){
   renderLog();
 }
 
+/* 一句话趋势：最近 3 局 vs 之前那 3 局。
+   只用两件实测的事——每局勾掉几张杠杆、均分是多少——然后给一个方向词。
+   不写「因为你挑软的」这种因果：数据只能说明在往下走，说不出为什么。 */
+function renderWeekTrend(rows){
+  var el = $('weekTrend');
+  if(!el) return;
+  el.style.display = 'none'; el.textContent = '';
+  var n = rows.length;
+  // 4 局起才有「最近 3」对「之前」；3 局以下怎么切都是自己在跟自己比
+  if(n < 4) return;
+  function avgOf(list, key){
+    var s = 0, c = 0;
+    for(var i = 0; i < list.length; i++){
+      var v = list[i][key];
+      if(v === null || v === undefined) continue;
+      s += v; c++;
+    }
+    return c ? {v: s / c, n: c} : null;
+  }
+  var now = rows.slice(0, 3), prev = rows.slice(3, 6);
+  if(!prev.length) return;
+  var dN = avgOf(now, 'dn'), dP = avgOf(prev, 'dn');
+  var sN = avgOf(now, 'sc'), sP = avgOf(prev, 'sc');
+  if(!dN && !sN) return;
+  var parts = [], dir = 0;   // dir: -1 往下, +1 往上, 0 持平
+  function f1(x){ return (Math.round(x * 10) / 10).toFixed(1); }
+  if(dN && dP){
+    var dv = dN.v - dP.v;
+    parts.push('每局勾掉 <b>' + f1(dN.v) + '</b> 张（之前 ' + f1(dP.v) + ' 张）');
+    if(dv <= -0.6) dir = -1;
+    else if(dv >= 0.6) dir = 1;
+  }
+  if(sN && sP){
+    var sv = sN.v - sP.v;
+    parts.push('均分 <b>' + Math.round(sN.v) + '</b>（之前 ' + Math.round(sP.v) + '）');
+    // 分数与杠杆两个方向打架时按分数说，但只有一边明显时才敢下结论
+    if(sv <= -7) dir = -1;
+    else if(sv >= 7 && dir >= 0) dir = 1;
+  }
+  if(!parts.length) return;
+  var tail = dir < 0 ? '——在往下走。' : (dir > 0 ? '——在往上走。' : '——基本持平。');
+  el.innerHTML = '最近 3 局：' + parts.join('，') + tail;
+  el.style.display = '';
+}
+
 /* 最近这几局：平均分、三张杠杆的完成率、最容易掉的那一张。
    数据全部来自 history（loadHist），不新增任何字段——所以刷新结算页天然一致，
    不需要在三条恢复路径里再抄一份。 */
@@ -3548,6 +3598,7 @@ function renderWeek(){
   // 写「含今天」三个字是必须的：上面那行「和最近比」的基线是「今天之前」的几局，
   // 两处都写「最近 N 局均分」而数字不同，看着就像算错了
   if(sum) sum.textContent = '含今天 ' + rows.length + ' 局';
+  renderWeekTrend(rows);
   box.style.display = '';
 }
 
