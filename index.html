@@ -4325,7 +4325,31 @@ function tryRestoreResult(){
     // 结果刷新结算页后三张杠杆的账本变成一排 0（qledger.py 抓到）
     S.qDmg = cleanQDmg(n.qDmg);
     S.qDmgOn = (n.qDmgOn === 1 || Object.keys(S.qDmg).length) ? 1 : 0;
-    S.round = Math.max(0, Math.min(14, Math.round(num(n.round, 14))));
+    // 「昨天答应自己的」那行也走这条路径：原先没抄，刷新结算页那一整行就凭空消失
+    // （昨天有欠账时才看得出来，所以一直没人发现）
+    S.promise = (typeof n.promise === 'string') ? n.promise : undefined;
+    // 盐值、突发记录、危机布局：结算页本身不读，但它们是「这一局的随机骨架」，
+    // 留着才谈得上「同一局」；不抄的话刷新后这些全回到初始值
+    S.salt = Math.round(num(n.salt, 0)) >>> 0;
+    S.usedCrisis = [];
+    if(Array.isArray(n.usedCrisis)){
+      for(var uci=0; uci<n.usedCrisis.length; uci++){
+        var ucv = n.usedCrisis[uci];
+        if(typeof ucv === 'number' && ucv === Math.floor(ucv) && ucv >= 0 && ucv < CRISES.length && S.usedCrisis.indexOf(ucv) < 0) S.usedCrisis.push(ucv);
+      }
+    }
+    S.crisisMap = {};
+    if(n.crisisMap && typeof n.crisisMap === 'object'){
+      for(var cmk in n.crisisMap){
+        if(!n.crisisMap.hasOwnProperty(cmk)) continue;
+        var cmr = parseInt(cmk, 10), cmv = n.crisisMap[cmk];
+        if(isNaN(cmr) || cmr < 0 || cmr > 14) continue;
+        if(typeof cmv !== 'number' || cmv !== Math.floor(cmv) || cmv < -1 || cmv >= CRISES.length) continue;
+        S.crisisMap[cmr] = cmv;
+      }
+    }
+    // 打满一整天时 round 会走到 15（= 收工），别把它夹回 14：那会让「这一天结束了」变回「还剩一回合」
+    S.round = Math.max(0, Math.min(15, Math.round(num(n.round, 14))));
     S.best = (n.best && typeof n.best.t === 'string' && typeof n.best.v === 'number' && isFinite(n.best.v)) ? {v:n.best.v, t:n.best.t} : null;
     S.worst = (n.worst && typeof n.worst.t === 'string' && typeof n.worst.v === 'number' && isFinite(n.worst.v)) ? {v:n.worst.v, t:n.worst.t} : null;
     S.log = cleanLog(n.log);
