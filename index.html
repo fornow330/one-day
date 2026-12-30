@@ -168,6 +168,23 @@
   .chklist li b{flex:0 0 auto;font-weight:600;color:#a8cf8b}
   .chklist li.bad b{color:#d96a3c}
   .chklist li.bad span{color:#e8b04b}
+  /* 状态灯对照表：左边一个和 HUD 同款的小灯，右边「什么时候亮 / 什么影响」 */
+  .buffdoc{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+  .buffdoc li{display:flex;gap:8px;align-items:baseline;font-size:11.5px;line-height:1.55;color:var(--dim)}
+  .buffdoc li .n{flex:0 0 auto;font-size:10px;letter-spacing:.02em;padding:1px 6px;border-radius:20px;
+    border:1px solid rgba(255,255,255,.14);color:#cfc6b8;white-space:nowrap}
+  .buffdoc li .t{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+  .buffdoc li .t b{color:#cfc6b8;font-weight:500}
+  /* 每盏灯一种颜色，和 HUD 上亮起来的那盏对得上 */
+  .buffdoc li.flow .n{border-color:rgba(232,176,75,.5);color:var(--amber)}
+  .buffdoc li.combo .n{border-color:rgba(232,176,75,.5);color:var(--amber)}
+  .buffdoc li.union .n{border-color:rgba(143,211,189,.5);color:#8fd3bd}
+  .buffdoc li.clear .n{border-color:rgba(143,211,189,.5);color:#8fd3bd}
+  .buffdoc li.tired .n{border-color:rgba(217,96,59,.55);color:var(--red)}
+  .buffdoc li.crash .n{border-color:rgba(217,96,59,.55);color:var(--red)}
+  .buffdoc li.faithlow .n{border-color:rgba(217,96,59,.55);color:var(--red)}
+  .buffdoc li.noise .n{border-color:rgba(192,138,214,.5);color:#c08ad6}
+  .buffdoc li.split .n{border-color:rgba(192,138,214,.5);color:#c08ad6}
   .lastpact.off{display:none}
 
   /* ===== 按钮 ===== */
@@ -448,7 +465,10 @@
   .toast.on{opacity:1;transform:translate(-50%,0)}
   /* 六步页的吸底按钮会把固定 18px 的提示压住（320×480 上「最多选 3 个」423~462 正好盖住按钮 417~470）。
      偏移按按钮真实高度在 toast() 里算，这里不写死 */
-  .toast.wrap{white-space:normal;max-width:min(86vw,420px);text-align:center;line-height:1.55;padding:10px 16px;border-radius:14px;height:auto;top:auto;overflow:visible;text-overflow:clip}
+  /* 多行提示必须显式 width:max-content：.toast 是 left:50% 定位，浏览器算「可用宽度」时只认
+     右边剩下的一半，max-width:86vw 于是形同虚设——280 宽上长文案被挤成 140px 一条竖条，
+     一句话爬成八行，正好盖住选项。给了 max-content 才会先长满 86vw 再折行 */
+  .toast.wrap{white-space:normal;width:max-content;max-width:min(86vw,420px);text-align:center;line-height:1.55;padding:10px 16px;border-radius:14px;height:auto;top:auto;overflow:visible;text-overflow:clip}
   .foot-note{font-family:var(--mono);font-size:10px;color:#858076;letter-spacing:.1em;margin:12px 0 0;text-align:center}
   .foot-note a{color:#a8a196;text-decoration:none;border-bottom:1px dotted rgba(168,161,150,.5);white-space:nowrap;
     display:inline-block;padding:11px 8px;margin:-11px -8px}   /* 12px 高的字也是可点的：扩命中区，负 margin 抵回去 */
@@ -963,6 +983,15 @@
         <p><b>评级</b>：打空 BOSS 才算通关。S+ 还要求信念 >10、收工精力 ≥28（硬核 ≥27）；S 要求打空、信念 >10、得分 ≥92（硬核 ≥84）——两档的分数线分开定，是为了让「同一套打法」在两档里拿 S 的机会差不多，而不是玩硬核就注定低一档。</p>
       </div>
     </details>
+    <!-- HUD 上那排灯原本只有 title：触屏没有 hover，读屏也不保证念 title，
+         手机上等于亮着灯却不知道它什么意思。这里列全，顺带把 title 也从这份表里生成，
+         免得两处文案各写一遍、改一处忘一处 -->
+    <details class="diffmore" id="buffDocBox">
+      <summary>HUD 上那几盏灯是什么意思</summary>
+      <div>
+        <ul class="buffdoc" id="buffDocList"></ul>
+      </div>
+    </details>
     <!-- 记录只在这个浏览器里：换设备、清缓存、换浏览器就全没了。折叠起来不占首屏，
          真要搬家的人自己点开；导出走「复制文本」，导入靠粘贴，不碰文件系统 -->
     <!-- 规则自检：不靠作者的保证，玩家点一下就让页面拿受控状态重算一遍核心公式。
@@ -1046,14 +1075,14 @@
         <span class="track"><span class="fill boss" id="bBoss" style="transform:scaleX(1.0)"></span></span>
       </div>
       <div class="buffs" id="hudBuffs">
-        <span class="buff flow" id="buffFlow" title="专注 ≥85：这一步额外加伤害">心流</span>
-        <span class="buff combo" id="buffCombo" title="这一步硬推、连击到 ×3 以上，且专注 ≥60：这一下额外 +6 到 +8 伤害（连击×2，封顶 8）">连击 ×2</span>
-        <span class="buff tired" id="buffTired" title="精力 ≤15：伤害 ×0.6，选项里的信念收益减半（杠杆奖励照常给）">透支</span>
-        <span class="buff crash" id="buffCrash" title="宕机余波：接下来这一次选择的专注、信念、知行与伤害减半；精力结算与杠杆奖励照常">宕机 · 减半</span>
-        <span class="buff noise" id="buffNoise" title="每层杂念让伤害 −10%，最多 −30%；休息或陪伴会清掉一层（走神会加一层）">杂念 ×1</span>
-        <span class="buff union" id="buffUnion" title="知行 ≥78：伤害 ×1.18">知行合一</span>
-        <span class="buff split" id="buffSplit" title="知行 ≤32：伤害 ×0.78，硬推时还会掉信念">知行分裂</span>
-        <span class="buff faithlow" id="buffFaithLow" title="信念 ≤15：收工时 ≤10、BOSS 又没打空，这一天只能是 D——趁早用杠杆把它拉回来">信念见底</span>
+        <span class="buff flow" id="buffFlow">心流</span>
+        <span class="buff combo" id="buffCombo">连击 ×2</span>
+        <span class="buff tired" id="buffTired">透支</span>
+        <span class="buff crash" id="buffCrash">宕机 · 减半</span>
+        <span class="buff noise" id="buffNoise">杂念 ×1</span>
+        <span class="buff union" id="buffUnion">知行合一</span>
+        <span class="buff split" id="buffSplit">知行分裂</span>
+        <span class="buff faithlow" id="buffFaithLow">信念见底</span>
         <span class="buff clear" id="buffClear">已通关</span>
       </div>
       <div class="dayline" title="今天 15 个回合。颜色偏红、稍微冒出一点的几格是可能来突发的 11:30 / 14:00 / 17:20（每次约一半概率，摇过没来就退回普通格）"><span class="rl" aria-hidden="true">今天</span><div class="dayrail" id="dayRail" aria-hidden="true"></div></div>
@@ -1378,6 +1407,62 @@ document.getElementById('muteBtn').addEventListener('click', function(){
   paintMute();
   if(S.sound) beep(660,0.08,'sine',0.04);
 });
+
+/* ================= 状态灯说明 ================= */
+/* 唯一一份文案：帮助页那张表由它渲染，HUD 上每盏灯的 title 也由它生成。
+   原来是九盏灯各带一个 title，触屏没有 hover、读屏也不保证念 title——亮着灯却查不到意思 */
+var BUFF_DOC = [
+  {id:'buffFlow',  key:'flow',    name:'心流',     when:'专注 ≥85',
+   eff:'这一步伤害额外加一层（心流身份 +0.30，其余身份 +0.18）'},
+  {id:'buffCombo', key:'combo',   name:'连击',     when:'连击到 ×3 以上、且这一步之前专注 ≥60（灯提前一格：连击 ×2 就亮）',
+   eff:'这一下额外 +6 到 +8 伤害（连击×2，封顶 8）'},
+  {id:'buffTired', key:'tired',   name:'透支',     when:'精力 ≤15',
+   eff:'伤害 ×0.6，选项里的信念收益减半（杠杆奖励照常给）'},
+  {id:'buffCrash', key:'crash',   name:'宕机 · 减半', when:'上一手把你打宕机了',
+   eff:'接下来这一次选择的专注、信念、知行与伤害减半；精力结算与杠杆奖励照常'},
+  {id:'buffNoise', key:'noise',   name:'杂念',     when:'走神会加一层，休息或陪伴会清掉一层',
+   eff:'每层让伤害 −10%，最多 −30%'},
+  {id:'buffUnion', key:'union',   name:'知行合一', when:'知行 ≥78',
+   eff:'伤害 ×1.18'},
+  {id:'buffSplit', key:'split',   name:'知行分裂', when:'知行 ≤32',
+   eff:'伤害 ×0.78，硬推时还会掉信念'},
+  {id:'buffFaithLow', key:'faithlow', name:'信念见底', when:'信念 ≤15',
+   eff:'收工时信念 ≤10、BOSS 又没打空，这一天只能是 D——趁早用杠杆把它拉回来'},
+  {id:'buffClear', key:'clear',   name:'已通关',   when:'BOSS 血量打空',
+   eff:'之后的选择不再算伤害，专心收尾就行'}
+];
+function buffById(id){
+  for(var i=0;i<BUFF_DOC.length;i++) if(BUFF_DOC[i].id === id) return BUFF_DOC[i];
+  return null;
+}
+(function initBuffDoc(){
+  var ul = document.getElementById('buffDocList');
+  if(ul){
+    var html = '', i, d;
+    for(i=0;i<BUFF_DOC.length;i++){
+      d = BUFF_DOC[i];
+      html += '<li class="' + d.key + '"><span class="n">' + d.name + '</span>'
+            + '<span class="t"><b>' + d.when + '</b>：' + d.eff + '</span></li>';
+    }
+    ul.innerHTML = html;
+  }
+  for(i=0;i<BUFF_DOC.length;i++){
+    var el = document.getElementById(BUFF_DOC[i].id);
+    if(el) el.title = BUFF_DOC[i].name + '：' + BUFF_DOC[i].when + '，' + BUFF_DOC[i].eff;
+  }
+})();
+/* 点灯看说明：触屏上这是唯一能读到「这盏灯为什么亮」的路 */
+(function(){
+  var box = document.getElementById('hudBuffs');
+  if(!box) return;
+  box.addEventListener('click', function(ev){
+    var el = ev.target;
+    while(el && el !== box && !(el.classList && el.classList.contains('buff'))) el = el.parentNode;
+    if(!el || el === box) return;
+    var d = buffById(el.id);
+    if(d) toast(d.name + '（' + d.when + '）：' + d.eff, 4000, true);
+  });
+})();
 
 /* ================= 工具 ================= */
 var _elCache = {};
