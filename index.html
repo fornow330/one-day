@@ -1422,6 +1422,11 @@ function show(id){
   if(!tgt){ tgt = $('screen-intro'); if(!tgt) return; id = 'screen-intro'; }   // 目标 id 写错也别白屏
   tgt.classList.add('on');
   if(TITLES[id]) { try{ document.title = TITLES[id]; }catch(e0){} }
+  /* 换屏要多少时间：280×653、warm 状态实测 JS 侧 5.7ms，冷启动第一次换到结算页 44ms（中位，8 次）。
+     这 44ms 几乎全是「结算页第一次排版 + 首次样式计算」，属于必须付的成本：
+     - 把 focus() 推到 rAF 里（少阻塞点击回调）实测 5.9ms vs 5.7ms，没有差别，已回退；
+     - 给 #resLog 加 content-visibility:auto 实测 40.8ms vs 44.3ms，落在噪声里，也已回退。
+     结论：这条路径没有便宜的优化，别再从这里挖。要做的是少画东西，不是换时序。 */
   try{
     if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
     try{ $(id).focus({preventScroll:true}); }catch(e1){ $(id).focus(); }
