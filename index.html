@@ -161,6 +161,13 @@
   .redeem{font-size:11px;line-height:1.5;color:#8e8578;margin:5px 0 0;padding-left:8px;border-left:2px solid rgba(232,176,75,.22)}
   .redeem b{color:#d9ccae;font-weight:600}
   .redeem.off{display:none}
+  /* 自检清单：一条一行，通过压灰、失败发红——失败要显眼，因为那是真的错了 */
+  .chklist{list-style:none;margin:6px 0 0;padding:0;font-size:11.5px;line-height:1.7;color:#8e8578}
+  .chklist:empty{display:none}
+  .chklist li{display:flex;gap:6px}
+  .chklist li b{flex:0 0 auto;font-weight:600;color:#a8cf8b}
+  .chklist li.bad b{color:#d96a3c}
+  .chklist li.bad span{color:#e8b04b}
   .lastpact.off{display:none}
 
   /* ===== 按钮 ===== */
@@ -951,6 +958,17 @@
     </details>
     <!-- 记录只在这个浏览器里：换设备、清缓存、换浏览器就全没了。折叠起来不占首屏，
          真要搬家的人自己点开；导出走「复制文本」，导入靠粘贴，不碰文件系统 -->
+    <!-- 规则自检：不靠作者的保证，玩家点一下就让页面拿受控状态重算一遍核心公式。
+         只读不写：跑完把 S 原样恢复，不碰存档、不碰 HUD、不影响比分 -->
+    <details class="diffmore" id="selfChkBox">
+      <summary>这些规则是能自证的</summary>
+      <div>
+        <p>伤害、知行、透支、宕机这些数字，界面上写着，代码里也算着。点一下让页面拿一组<b>受控状态</b>把 14 条核心规则重算一遍，对不上就会红着列出来——规则和实现对不上，是我这边的问题，不该让你猜。</p>
+        <button type="button" class="bakbtn" id="selfChkBtn">跑一次自检</button>
+        <p class="bakmsg" id="selfChkMsg" aria-live="polite"></p>
+        <ul class="chklist" id="selfChkOut"></ul>
+      </div>
+    </details>
     <details class="diffmore" id="bakBox">
       <summary>换设备？备份与恢复</summary>
       <div>
@@ -1922,6 +1940,75 @@ function renderRedeem(h){
           return '「' + esc((qById(k) || {}).t || k) + '」<b>×' + tally[k] + '</b>';
         }).join('')
       : '');
+}
+/* 规则自检：把界面上写着的 14 条核心规则，用受控状态重算一遍，再和 applyE 实跑的结果比。
+   全部只读：先把 S 整份存成字符串，跑完原样换回去——不碰存档键、不碰 HUD、不影响这一次的比分。
+   期望值在检查里独立写一遍（而不是调同一个公式），否则等于自己跟自己握手 */
+function runSelfCheck(){
+  var keep = null;
+  try{ keep = JSON.stringify(S); }catch(e){ keep = null; }
+  var out = [], i;
+  function base(o){
+    o = o || {};
+    S.energy = o.e === undefined ? 50 : o.e;
+    S.focus  = o.f === undefined ? 50 : o.f;
+    S.faith  = o.fa === undefined ? 35 : o.fa;
+    S.know   = o.k === undefined ? 50 : o.k;
+    S.noise  = o.n === undefined ? 0 : o.n;
+    S.combo  = o.c === undefined ? 0 : o.c;
+    S.maxCombo = S.combo;
+    S.crashNext = !!o.crash;
+    S.knowPushes = 0;
+    // 身份换成没有被动的一张：检查的是公式本身，别让某个被动混进来
+    S.identity = {id:'selfcheck', name:'自检', passive: o.pid || 'none'};
+    S.diff = 'normal';
+    S.bossMax = 155; S.bossHP = 155;
+    S.quests = []; S.done = {};
+  }
+  function tryOne(name, want, o, e, kind){
+    try{
+      base(o);
+      var beforeHP = S.bossHP;
+      applyE(e || {}, [], kind || 'push');
+      var got = {hp: beforeHP - S.bossHP, f: S.focus - (o.f === undefined ? 50 : o.f),
+                 fa: S.faith - (o.fa === undefined ? 35 : o.fa),
+                 k: S.know - (o.k === undefined ? 50 : o.k)};
+      out.push({name: name, ok: want(got) === true, got: JSON.stringify(got)});
+    }catch(err){
+      out.push({name: name, ok: false, got: '抛错：' + (err && err.message || err)});
+    }
+  }
+  // 1 基础伤害：round(20 × (0.20 + (50/100)^1.5 × 1.55) × 3.2)
+  var f50 = 0.20 + Math.pow(0.5, 1.5) * 1.55;
+  tryOne('基础伤害（专注 50、知行 50、无杂念）', function(g){ return g.hp === Math.round(20 * f50 * 3.2); }, {}, {boss:20});
+  // 2/3 知行两端
+  tryOne('知行 ≥78 → 伤害 ×1.18', function(g){ return g.hp === Math.round(20 * f50 * 1.18 * 3.2); }, {k:78}, {boss:20});
+  tryOne('知行 ≤32 → 伤害 ×0.78', function(g){ return g.hp === Math.round(20 * f50 * 0.78 * 3.2); }, {k:32}, {boss:20});
+  // 4 杂念封顶 −30%
+  tryOne('杂念 3 层 → 伤害 ×0.7（第 4 层不再叠加）', function(g){ return g.hp === Math.round(20 * f50 * 0.7 * 3.2); }, {n:4}, {boss:20});
+  // 5 疲劳 ×0.6
+  tryOne('精力 ≤15 → 伤害 ×0.6', function(g){ return g.hp === Math.round(20 * f50 * 0.6 * 3.2); }, {e:15}, {boss:20});
+  // 6/7 专注满：普通身份 +0.18、心流身份 +0.30
+  tryOne('专注 ≥85 → 额外 +0.18', function(g){ return g.hp === Math.round(20 * (0.20 + Math.pow(0.85,1.5)*1.55 + 0.18) * 3.2); }, {f:85}, {boss:20});
+  tryOne('心流身份在专注 ≥85 时 → 额外 +0.30', function(g){ return g.hp === Math.round(20 * (0.20 + Math.pow(0.85,1.5)*1.55 + 0.30) * 3.2); }, {f:85, pid:'flow'}, {boss:20});
+  // 8 宕机余波 ×0.5
+  tryOne('宕机余波那一回合 → 伤害 ×0.5', function(g){ return g.hp === Math.round(20 * f50 * 0.5 * 3.2); }, {crash:true}, {boss:20});
+  // 9/10 专注增减
+  tryOne('硬推自带 −4：专注 +6 实际只加 2', function(g){ return g.f === 2; }, {}, {focus:6}, 'push');
+  tryOne('休息：专注 +6 翻倍成 +12', function(g){ return g.f === 12; }, {}, {focus:6}, 'rest');
+  // 11 走神知行 −12（−10 再 −2 自然回落）
+  tryOne('走神：知行 −12', function(g){ return g.k === -12; }, {}, {}, 'drift');
+  // 12 透支信念减半
+  tryOne('精力 ≤15：信念 +10 只给 +5', function(g){ return g.fa === 5; }, {e:15}, {faith:10}, 'rest');
+  // 13 心行者知行 ≥70 ×1.10
+  tryOne('心行者 + 知行 ≥70 → 伤害再 ×1.10', function(g){ return g.hp === Math.round(20 * f50 * 1.10 * 3.2); }, {k:70, pid:'knowdo'}, {boss:20});
+  // 14 连击追加：推前 ×2、专注 60 → 推完 ×3，追加 min(8, 3×2)
+  tryOne('连击到 ×3 且专注 ≥60 → 追加 min(8, 连击×2)', function(g){
+    return g.hp === Math.round(20 * (0.20 + Math.pow(0.6,1.5)*1.55) * 3.2) + 6;
+  }, {c:2, f:60}, {boss:20});
+
+  try{ if(keep) S = JSON.parse(keep); }catch(e){}
+  return out;
 }
 /* 「上次说」：把上一局（不是今天那一局）结算时留下的那句契约，原样贴回开场页。
    隔了一夜再打开，玩家能看到昨天答应自己的是哪一张，而不是从零开始再选一遍。
@@ -3981,6 +4068,30 @@ window.addEventListener('storage', function(e){
 });
 $('bakInBtn').addEventListener('click', function(){
   bakImport($('bakIn') ? $('bakIn').value : '');
+});
+/* 规则自检：跑一次、把每条结果列出来。失败项排前面——要修的是那几条，不是通过的那堆 */
+$('selfChkBtn').addEventListener('click', function(){
+  var btn = this;
+  if(btn.getAttribute('data-busy')) return;      // 连点不重复跑
+  btn.setAttribute('data-busy', '1');
+  var res;
+  try{ res = runSelfCheck(); }catch(e){ res = [{name:'自检本身抛错', ok:false, got:(e && e.message) || String(e)}]; }
+  btn.removeAttribute('data-busy');
+  var bad = res.filter(function(x){ return !x.ok; });
+  var msg = $('selfChkMsg'), ul = $('selfChkOut');
+  if(msg) msg.innerHTML = bad.length
+    ? ('<b>' + (res.length - bad.length) + ' / ' + res.length + '</b> 通过，<b>' + bad.length + '</b> 条对不上——上面这几条就是真错了。')
+    : ('<b>' + res.length + ' / ' + res.length + '</b> 条全部对得上。');
+  if(ul){
+    var html = '', i, x;
+    var ordered = bad.concat(res.filter(function(y){ return y.ok; }));
+    for(i=0;i<ordered.length;i++){
+      x = ordered[i];
+      html += '<li' + (x.ok ? '' : ' class="bad"') + '><b>' + (x.ok ? '✓' : '✗') + '</b>'
+            + '<span>' + esc(x.name) + (x.ok ? '' : '（实测 ' + esc(x.got) + '）') + '</span></li>';
+    }
+    ul.innerHTML = html;
+  }
 });
 $('mixCopy').addEventListener('click', function(){
   if(performance.now() < _copyLock) return;   // 连点不重复复制、也不重复弹提示
