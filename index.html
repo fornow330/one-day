@@ -289,6 +289,11 @@
   .knowrow .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
   .knowrow span.n{font-size:10.5px;color:var(--dim)}
   .knowrow span.v{font-family:var(--mono);font-size:10.5px;color:#cfe8df}
+  /* 知行条中间那行小字：33–77 这一段既没加成也没惩罚，光看「55%」玩家不知道自己在哪、离下一档还差多少，
+     一路硬推只觉得数字在乱跳。把档位与差距直接写在条上（点一下知行条会说全，走的是 title 那条通道） */
+  .knowrow span.ktier{font-family:var(--mono);font-size:10.5px;color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 6px}
+  .knowrow.up span.ktier{color:#8fd3bd}
+  .knowrow.low span.ktier{color:#f08a6a}
   .bossbar .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
   .bossbar .name{font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:72%}
   .bossbar .hp{font-family:var(--mono);font-size:10.5px;color:var(--red)}
@@ -979,7 +984,7 @@
       <div>
         <p><b>日常</b>：每回合专注 −4，精力消耗按原值，BOSS 血条 155。开局精力 60 / 专注 50 / 信念 35 / 知行 44。</p>
         <p><b>硬核</b>：每回合专注 −5，精力消耗 ×1.1，开局四项全更低（精力 55 / 专注 46 / 信念 33 / 知行 38）。BOSS 血条 215，是日常的 1.39 倍，但每击也更重——折算下来有效血量约 49，和日常的 48 基本持平。<b>硬核的难不在血条，在开局更穷、专注掉得更快。</b></p>
-        <p><b>每一手打掉多少血</b>：先看专注——效率 = 0.20 + (专注/100)^1.5 × 1.55，专注 50 时大约是 0.75，专注 100 时 1.75，专注 0 时只剩 0.20。再乘下面这几项：知行 ≥78 加成 ×1.18，知行 ≤32 惩罚 ×0.78；心行者身份在知行 ≥70 时再 ×1.10；专注 ≥85 时再加一层（心流身份 +0.30，其余身份 +0.18）；每段杂念让伤害 ×0.9（最多三成）；精力 ≤15 的疲劳 ×0.6；宕机后那一回合 ×0.5。连击 ≥3 且专注 ≥60 时，额外追加 min(8, 连击×2) 点。硬核整体再 ×1.375（每点血更重，所以血条长不代表更难啃）。勾掉一张杠杆固定 −5 血（收尾人 −9），这一下不吃上面任何加成。</p>
+        <p><b>每一手打掉多少血</b>：先看专注——效率 = 0.20 + (专注/100)^1.5 × 1.55，专注 50 时大约是 0.75，专注 100 时 1.75，专注 0 时只剩 0.20。再乘下面这几项：知行 ≥78 加成 ×1.18，知行 ≤32 惩罚 ×0.78（知行条上会实时写着你现在吃哪一档、离下一档还差几点，点一下就知行条能看全）；心行者身份在知行 ≥70 时再 ×1.10；专注 ≥85 时再加一层（心流身份 +0.30，其余身份 +0.18）；每段杂念让伤害 ×0.9（最多三成）；精力 ≤15 的疲劳 ×0.6；宕机后那一回合 ×0.5。连击 ≥3 且专注 ≥60 时，额外追加 min(8, 连击×2) 点。硬核整体再 ×1.375（每点血更重，所以血条长不代表更难啃）。勾掉一张杠杆固定 −5 血（收尾人 −9），这一下不吃上面任何加成。</p>
         <p><b>评级</b>：打空 BOSS 才算通关。S+ 还要求信念 >10、收工精力 ≥28（硬核 ≥27）；S 要求打空、信念 >10、得分 ≥92（硬核 ≥84）——两档的分数线分开定，是为了让「同一套打法」在两档里拿 S 的机会差不多，而不是玩硬核就注定低一档。</p>
         <!-- 基准线是实测出来的：.tmp_testlib/balance.py 每回合等概率随机点，各跑 200 局。
              写在这里是为了让分数有个锚——没有锚，「55 分」既可能是打得不错，也可能只是乱点。
@@ -1070,7 +1075,7 @@
            一路硬推的人只会看到它往下掉，还以为坏了 -->
       <div class="knowrow" id="pbKnow" role="progressbar" aria-label="知行合一" aria-valuemin="0" aria-valuemax="100" aria-valuenow="44"
            title="硬推时专注 ≥40 且精力 >12 才算「做到」：知行 +8（心行者 +11；连续第三次硬推起每次再 +2，走神或看攻略后重新计数）；不达标就是硬撑，知行 −4。走神 −10 并清空连推；看攻略 −6；休息/陪伴 +3。以上都还要再叠加每回合的自然 −2：硬推净 +6（连续第三次起 +8）、心行者净 +9（连续第三次起 +11）、硬撑净 −6、走神净 −12。知行 ≥78 伤害 ×1.18；≤32 伤害 ×0.78，且硬推还会再掉 2 点信念">
-        <div class="top"><span class="n">知行合一</span><span class="v" id="vKnow">44%</span></div>
+        <div class="top"><span class="n">知行合一</span><span class="ktier" id="knowTier">半知 ×1.00</span><span class="v" id="vKnow">44%</span></div>
         <span class="track th2" style="--t:78;--t2:32"><span class="fill know" id="bKnow" style="transform:scaleX(0.44)"></span></span>
       </div>
       <div class="bossbar" id="pbBoss" role="progressbar" aria-label="BOSS 剩余血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"
@@ -1435,6 +1440,20 @@ var BUFF_DOC = [
   {id:'buffClear', key:'clear',   name:'已通关',   when:'BOSS 血量打空',
    eff:'之后的选择不再算伤害，专心收尾就行'}
 ];
+/* 知行的三档写在伤害公式里（≥78 ×1.18 / 33–77 ×1.00 / ≤32 ×0.78，心行者 ≥70 再 ×1.10），
+   但条子上只有百分比：33–77 这一段最长、最常待，却一句话都没有。
+   这里把「你现在哪一档、离下一档还差几点」算成一句话，HUD 显示短的、title 里放长的 */
+function knowInfo(k, isKnowdo){
+  k = clamp(k == null ? 0 : k);
+  if(k >= 78) return {short:'合一 ×1.18',
+    tip:'知行 ' + k + '（知行合一）：伤害 ×1.18，已经是最高档——掉到 77 就回到 ×1.00'};
+  if(k <= 32) return {short:'分裂 ×0.78',
+    tip:'知行 ' + k + '（知行分裂）：伤害 ×0.78，硬推还会再掉 2 点信念。涨到 33 就离开惩罚线，还差 ' + (33 - k) + ' 点'};
+  var t = '知行 ' + k + '（半知）：这一档伤害 ×1.00，不罚也不奖。再 +' + (78 - k) + ' 就到「知行合一」×1.18';
+  if(isKnowdo) t += (k >= 70 ? '；心行者的知行 ≥70 加成 ×1.10 正在生效'
+                             : '；心行者再涨 ' + (70 - k) + ' 点会有 ×1.10');
+  return {short: (isKnowdo && k >= 70 ? '半知 ×1.10' : '半知 ×1.00'), tip: t};
+}
 function buffById(id){
   for(var i=0;i<BUFF_DOC.length;i++) if(BUFF_DOC[i].id === id) return BUFF_DOC[i];
   return null;
@@ -2777,6 +2796,7 @@ function hset(id, prop, val){
   else if(prop === 'x') el.style.transform = 'scaleX(' + val + ')';
   else if(prop === 'a') el.setAttribute('aria-valuenow', val);
   else if(prop === 'vt') el.setAttribute('aria-valuetext', val);
+  else if(prop === 'ti') el.setAttribute('title', val);
   else el.className = val;
 }
 function renderHUD(){
@@ -2795,7 +2815,11 @@ function renderHUD(){
   // 用 HUD 常驻的颜色与 chip 说明，不用 toast：提示浮层会压住这一回合刚出现的文案
   var faithLow = S.faith <= 15;
   hset('pbFaith','c','bar' + (faithLow ? ' low' : ''));
-  hset('pbKnow','c','knowrow' + ((S.know <= 32) ? ' low' : ''));
+  // 知行档位：条上直接写现在吃哪一档，以及离下一档还差几点
+  var ki = knowInfo(S.know, !!(S.identity && S.identity.passive === 'knowdo'));
+  hset('knowTier','t', ki.short);
+  hset('knowTier','ti', ki.tip);
+  hset('pbKnow','c','knowrow' + ((S.know <= 32) ? ' low' : (S.know >= 78 ? ' up' : '')));
   hset('buffFaithLow','c','buff faithlow' + (faithLow ? ' on' : ''));
   hset('hudRound','t','回合 ' + Math.min(S.round + 1, ROUNDS.length) + ' / ' + ROUNDS.length + (S.diff === 'hard' ? ' · 硬核' : ''));
   // 读屏用户也能听到资源数值
