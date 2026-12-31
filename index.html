@@ -340,7 +340,10 @@
   /* 矮屏把「继续」留在首屏优先：这行压成一行省略号，而不是整行删掉——
      删掉之后手机横屏（844×390 这类）结算时看不到「你选了 · 哪张卡」，
      玩家刚点完就上翻，只能靠 res 文案猜自己选的是哪一条 */
-  @media (max-height:559px){#resZone .picked{font-size:10.5px;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+  /* 矮屏这一句以前是单行省略：选项名稍长就被切在中间，而它正是「你刚选了什么」的唯一回执。
+     改成最多两行（line-clamp），宁可多 14px 高度也不切字——切掉的那半句往往才是最具体的部分 */
+  @media (max-height:559px){#resZone .picked{font-size:10.5px;margin:0 0 2px;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:break-word}}
   .res{border-left:2px solid var(--amber);padding:1px 0 1px 12px;margin:0 0 12px;font-size:13px;color:#cfc6b8;line-height:1.7;animation:fade .3s ease both}
   .delta{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
   .chip{font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:20px;border:1px solid var(--line-soft);color:var(--dim)}
@@ -1359,7 +1362,7 @@ var CRISES = [
 /* 构建号：一个日期 + 当天第几版。目的不是给玩家看，是让「应用市场那份」和「GitHub Pages 的 play.html」
    这两个出口能对账——两边都是从这个文件压出来的，压错了就会对不上。改完代码手动 +1；
    sync_oss.py 会断言三份文件（源码 / index.html / play.html）的构建号一致 */
-var BUILD = '2026-12-31.4';
+var BUILD = '2026-12-31.5';
 
 var DIFFS = {
   // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
@@ -3252,7 +3255,9 @@ function choose(opt){
   // 「血条只蹭掉一点皮」里替玩家记账。打空之后带伤害的结果都得说清这件事
   var deadNote = (r.before.hp <= 0 && oe.boss) ? '（BOSS 已空血，这一下不再掉血。）' : '';
   zone.innerHTML = (d ? '<div class="delta">'+d+'</div>' : '')
-    + '<p class="picked">你选了 · ' + esc(opt.lb || '这一步') + '</p>'
+    // 「你选了 · ×××」在矮屏是单行省略（见 .picked 的媒体查询）：这一句正好切在中间，
+    // 后半句（往往是这句话最具体的部分）看不到。补个 title——点一下就当 toast 弹全文
+    + '<p class="picked" title="' + esc(opt.lb || '这一步') + '">你选了 · ' + esc(opt.lb || '这一步') + '</p>'
     + '<p class="res">' + esc(opt.res || '') + esc(deadNote) + '</p>'
     + '<button class="btn" id="contBtn">' + (S.round >= ROUNDS.length-1 ? '结束这一天' : '继续') + '</button>';
 
