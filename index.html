@@ -1130,6 +1130,9 @@
       <div class="note"><span class="k">最佳一步</span><span class="v" id="resBest">—</span></div>
       <div class="note"><span class="k">最贵让步</span><span class="v" id="resWorst">—</span></div>
       <div class="note" id="resVsRow"><span class="k">和最近比</span><span class="v" id="resVs">—</span></div>
+      <!-- 基准对照：分数是绝对刻度，没有锚的话「52 分」既可能是打得不错，也可能只是乱点。
+           取中位分而不是清空率：清空率在 200 局样本里能在 7%~13% 之间晃，中位分反复就是 37/28 -->
+      <div class="note" id="resBaseRow"><span class="k">乱选基准</span><span class="v" id="resBase">—</span></div>
       <!-- 昨天结算时欠下的那几张：今天到底有没有给它位置。以前只在开场页说「还欠 N 张」，
            一整天过去没人再提，两边接不上 -->
       <div class="note" id="resPromiseRow" style="display:none"><span class="k">昨天答应自己的</span><span class="v" id="resPromise">—</span></div>
@@ -1334,7 +1337,9 @@ var CRISES = [
 ];
 
 var DIFFS = {
-  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:155, decay:4, cost:1.0,  dmg:3.2, sp:28, sMin:92},
+  // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
+  // 只用来在结算页给玩家一个「乱选大概多少」的锚，不参与任何计算
+  normal:{label:'日常', energy:60, focus:50, faith:35, know:44, bossMax:155, decay:4, cost:1.0,  dmg:3.2, sp:28, sMin:92, baseMed:37},
   // sp = 拿 S+ 要求的收工精力。这个数字不能凭感觉定，得按「同一套策略在两档里各拿多少 S+」校准：
   // 穷举 17 张杠杆的全部 680 种组合、用同一套「没劲就休息、其余打 BOSS/勾杠杆」的固定策略跑，
   // 收工精力分布两档几乎重合（中位都是 22），于是门槛差 2 点直接把结果翻了过来——
@@ -1342,7 +1347,7 @@ var DIFFS = {
   // sMin = 拿 S 的分数线，同样按「两档各有多少局拿到」校准：穷举 680 种组合跑固定策略，
   // 打空局的分数中位是日常 93 / 硬核 86——同一条 86 分线让日常 74% 都成 S、硬核只有 40%，
   // 于是「S」在日常里等于白送。改成 92 / 84 后两档都落在 50% 上下（51.5% / 51.0%）
-  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:215, decay:5, cost:1.10, dmg:4.4, sp:27, sMin:84}
+  hard:  {label:'硬核', energy:55, focus:46, faith:33, know:38, bossMax:215, decay:5, cost:1.10, dmg:4.4, sp:27, sMin:84, baseMed:28}
 };
 
 /* 难度按钮上的数字从 DIFFS 生成：以前是三处手抄（HTML 两处按钮 + 常量），
@@ -3486,6 +3491,16 @@ function renderResult(){
   $('resBest').innerHTML = (S.best && S.best.v > 0 && S.best.t) ? '<b>' + esc(S.best.t) + '</b>' : '今天没有一步是往前推的。';
   $('resWorst').innerHTML = S.worst ? '<b>' + esc(S.worst.t) + '</b>' : '没有明显让步——这是好事。';
   $('resKnow').textContent = R.knowTxt;
+  // 基准对照：只说「乱选大概多少、你差多少」，不写因果、不给建议
+  var bm = num((DIFFS[S.diff] || DIFFS.normal).baseMed, 0), bEl = $('resBase');
+  if(bEl && bm > 0){
+    var bd = R.score - bm;
+    bEl.innerHTML = '中位 ' + bm + '，这一局 '
+      + (bd >= 2 ? '<b>高 ' + bd + '</b> 分' : (bd <= -2 ? '<b>低 ' + (-bd) + '</b> 分' : '基本持平'));
+    bEl.title = '乱选 = 每回合从当前所有选项里等概率随机点一个。两个难度各跑 800 局，'
+      + (DIFFS[S.diff] || DIFFS.normal).label + '的中位分是 ' + bm + '。'
+      + '这些是抽出来的数，只当参照。';
+  }
 
   $('pFirst').textContent = S.boss.first;
   var mixEl = $('pMix');
