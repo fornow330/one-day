@@ -4,6 +4,12 @@
 
 灵感来自 Dan Koe 的「把人生变成一场游戏」，以及王阳明的「知行合一」；这两样都是方法论层面的借鉴，玩法设计、文案和全部代码为原创。
 
+> **在线试玩**：<https://fornow330.github.io/one-day/play.html>（压缩版 169KB，单文件，无外链）
+> **读源码**：[index.html](index.html)（未压缩 286KB，同一份代码，带全部注释）
+>
+> 两个文件是同一份游戏：`play.html` 由 `一天.html` 经 terser + lightningcss 压出来（59%），
+> 只是为了首屏少下一百多 KB；要改要学，改 `index.html`。
+
 ## 怎么玩
 
 1. 打开 `index.html`（或线上页面）。
