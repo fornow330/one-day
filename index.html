@@ -1034,7 +1034,7 @@
     </details>
     <button class="btn" id="startBtn">开始这一天</button>
     <p class="draftnote off" id="draftNote"></p>
-    <p class="foot-note">灵感来自「人生即游戏」与「知行合一」 · <a href="https://github.com/fornow330/one-day" target="_blank" rel="noopener">GPL-3.0</a></p>
+    <p class="foot-note">灵感来自「人生即游戏」与「知行合一」 · <a href="https://github.com/fornow330/one-day" target="_blank" rel="noopener">GPL-3.0</a> · <span id="buildTag">build —</span></p>
     <p class="foot-note disclaimer">个人非商业作品，仅作自我管理练习，不构成医疗、心理或投资建议；结果只存在你自己的浏览器里。文案由 AI 辅助创作。</p>
   </section>
 
@@ -1340,6 +1340,11 @@ var CRISES = [
       res:'对话框安静下来。你多打了一格血，心里留了个小坑。'}
    ]}
 ];
+
+/* 构建号：一个日期 + 当天第几版。目的不是给玩家看，是让「应用市场那份」和「GitHub Pages 的 play.html」
+   这两个出口能对账——两边都是从这个文件压出来的，压错了就会对不上。改完代码手动 +1；
+   sync_oss.py 会断言三份文件（源码 / index.html / play.html）的构建号一致 */
+var BUILD = '2026-12-31.1';
 
 var DIFFS = {
   // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
@@ -2835,6 +2840,12 @@ function hset(id, prop, val){
   else if(prop === 'ti') el.setAttribute('title', val);
   else el.className = val;
 }
+/* 页脚把构建号写出来：两个出口（应用市场那份 / Pages 的 play.html）只要 build 不一样，就是有一边没跟上，
+   对着看一眼就知道，不用去翻文件大小 */
+(function initBuildTag(){
+  var el = $('buildTag');
+  if(el) el.textContent = 'build ' + BUILD;
+})();
 function renderHUD(){
   // 数字与进度条用同一份夹紧后的值：否则脏值下会出现「条到头了、数字写着 999」
   hset('vEnergy','t',clamp(S.energy));
