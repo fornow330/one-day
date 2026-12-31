@@ -189,6 +189,10 @@
   .buffdoc li.noise .n{border-color:rgba(192,138,214,.5);color:#c08ad6}
   .buffdoc li.split .n{border-color:rgba(192,138,214,.5);color:#c08ad6}
   .lastpact.off{display:none}
+  /* 明日契约里的「别重复」一行：和「明天只做一件事」同一块，但它是从昨天的复盘里带出来的，
+     所以给一句更弱的颜色，不抢主契约的位置 */
+  .pact p.pactavoid{color:#c9b08a;font-size:clamp(11.8px,3.2vw,12.6px)}
+  .pact p.pactavoid.off{display:none}
 
   /* ===== 按钮 ===== */
   .btn{
@@ -974,6 +978,7 @@
       <ul id="histList"></ul>
       <div class="spark" id="histSpark" role="img" aria-label=""></div>
       <p class="lastpact off" id="lastPact"></p>
+      <p class="lastpact off" id="lastAvoid"></p>
       <!-- 兑现率：最近 7 局里「昨天欠的几张」总共欠了多少、兑现了多少。只统计真记过账的局 -->
       <p class="redeem off" id="redeemStat"></p>
     </div>
@@ -1181,6 +1186,7 @@
       <p>我不想变成：<b id="pAnti">—</b></p>
       <p>一年后要的是：<b id="pGoal">—</b></p>
       <p id="pQuest">—</p>
+      <p class="pactavoid off" id="pAvoid">—</p>
       <p class="pactmix" id="pMix">—</p>
       <button type="button" class="pactcopy" id="mixCopy">复制这段契约</button>
     </div>
@@ -1353,7 +1359,7 @@ var CRISES = [
 /* 构建号：一个日期 + 当天第几版。目的不是给玩家看，是让「应用市场那份」和「GitHub Pages 的 play.html」
    这两个出口能对账——两边都是从这个文件压出来的，压错了就会对不上。改完代码手动 +1；
    sync_oss.py 会断言三份文件（源码 / index.html / play.html）的构建号一致 */
-var BUILD = '2026-12-31.3';
+var BUILD = '2026-12-31.4';
 
 var DIFFS = {
   // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
@@ -2085,6 +2091,7 @@ function renderHist(){
   $('histList').innerHTML = html;
   renderSpark(h);
   renderLastPact(h);
+  renderLastAvoid(h);
   renderRedeem(h);
 }
 /* 兑现率：最近 7 局里，昨天欠下的杠杆一共几张、今天真勾掉了几张。
@@ -2200,16 +2207,46 @@ function runSelfCheck(){
 /* 「上次说」：把上一局（不是今天那一局）结算时留下的那句契约，原样贴回开场页。
    隔了一夜再打开，玩家能看到昨天答应自己的是哪一张，而不是从零开始再选一遍。
    只读 st 与 pk 两个字段：老档没 st 时当成更早的一局照样能显示，没 pk 就整行不显。 */
-function renderLastPact(h){
-  var el = $('lastPact');
-  if(!el) return;
-  var today = todayStamp(), last = null;
-  for(var i=0;i<h.length;i++){
+/* 「上次」= 最近一局不属于今天的记录。两处（上次说、昨天的坑）都要这个口径，
+   写两遍必然有一天只改了一处——所以只在这里选一次 */
+function lastNotToday(h){
+  var today = todayStamp();
+  for(var i=0;i<(h && h.length || 0);i++){
     var r = h[i];
     if(!r) continue;
     if(typeof r.st === 'string' && r.st === today) continue;   // 今天已经打过的，不算「上次」
-    last = r; break;
+    return r;
   }
+  return null;
+}
+/* 历史里的「最亏的一手」是外部数据（可能是老档、手改的备份、或者是别的版本写的）：
+   一律先按结构洗干净再用，脏值当没有，不要拿它拼 HTML */
+function blOf(r){
+  var b = r && r.bl;
+  if(!b || typeof b !== 'object') return null;
+  var lb = typeof b.lb === 'string' ? b.lb.slice(0, 40) : '';
+  if(!lb) return null;
+  return {t: typeof b.t === 'string' ? b.t.slice(0, 8) : '',
+          lb: lb, cost: Math.round(num(b.cost, 0)), hp: Math.max(0, Math.round(num(b.hp, 0)))};
+}
+/* 昨天的坑带回今天：复盘里点名的那一手，第二天开场就摆出来，不然「复盘」永远只是复盘 */
+function renderLastAvoid(h){
+  var el = $('lastAvoid');
+  if(!el) return;
+  var b = blOf(lastNotToday(h));
+  if(!b){ el.className = 'lastpact off'; el.textContent = ''; return; }
+  el.className = 'lastpact';
+  /* 窄屏这一行是单行省略（`max-width:430px` 那档），写长了后半句根本看不到。
+     所以正文只留「几点 + 是哪一手」，成本与那句「换个做法」放进 title（点一下会当 toast 弹出来，
+     和精力条、灯、知行条走的是同一条通道）。 */
+  el.innerHTML = '昨天最亏 ' + esc(b.t) + '「<b>' + esc(b.lb) + '</b>」';
+  el.title = '昨天 ' + b.t + '「' + b.lb + '」花了 ' + b.cost + ' 点力气，只换到 ' + b.hp + ' 血。今天那个点，换个做法。';
+}
+
+function renderLastPact(h){
+  var el = $('lastPact');
+  if(!el) return;
+  var last = lastNotToday(h);
   if(!last){ el.className = 'lastpact off'; el.innerHTML = ''; return; }
   // 新档带 uq（上一局没做完的杠杆 id）：直接点名欠的是哪几张，比「还剩 2 张没动」有用得多——
   // 名字才是明天能照着选的东西。老档没有 uq 就退回原来那句纯文本契约
@@ -3482,6 +3519,12 @@ function renderResult(){
   // 结算数据只算一次：重复调用不会再把 BOSS 多扣一遍血，也不会重复记账
   if(!S.settled) S.settled = computeResult();
   var R = S.settled;
+  // 这一局最亏的一手：既要在契约里说一句，也要跟着历史传到明天早上。
+  // 只算一次、存在 S 上（刷新恢复结算页时历史里已经有今天这条，重算会把它自己算进去）
+  if(typeof S.blunder === 'undefined'){
+    var _wb = null; try{ _wb = worstHand(); }catch(e){ _wb = null; }
+    S.blunder = _wb ? {t:_wb.t, lb:String(_wb.lb).slice(0,40), cost:_wb.cost, hp:_wb.hp} : null;
+  }
 
   setGrade(R.grade);
   $('resTitle').textContent = R.title;
@@ -3538,6 +3581,14 @@ function renderResult(){
   }
 
   $('pFirst').textContent = S.boss.first;
+  var avEl = $('pAvoid'), bv = blOf({bl:S.blunder});
+  if(avEl){
+    if(bv){
+      avEl.classList.remove('off');
+      avEl.innerHTML = '明天 ' + esc(bv.t) + ' 那件事别再这么做：「<b>' + esc(bv.lb) + '</b>」'
+        + '——今天它花了 ' + bv.cost + ' 点力气，只换到 ' + bv.hp + ' 血。';
+    }else{ avEl.classList.add('off'); avEl.textContent = '—'; }
+  }
   var mixEl = $('pMix');
   if(mixEl){
     // 行为画像：只数这一局真发生过的，全 0 的那类不写，免得出现「看攻略 0」
@@ -3660,8 +3711,10 @@ function renderResult(){
     // uq：今天没做完的杠杆 id，留给明天开场「上次说」点名，也留给明天的结算核对兑现
     var uqToday = [];
     for(var qi2=0; qi2<S.quests.length; qi2++){ var qq = S.quests[qi2]; if(!S.done[qq]) uqToday.push(qq); }
+    // bl：这一局最亏的一手，第二天开场要摆出来（昨天的坑）。null 表示没算出来，明天不显示
     saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN,
-      know:S.know, d:S.diff, st:todayStamp(), pk:S.pactShort || '', uq:uqToday, od:owedN, ok:hitN});
+      know:S.know, d:S.diff, st:todayStamp(), pk:S.pactShort || '', uq:uqToday, od:owedN, ok:hitN,
+      bl:blOf({bl:S.blunder})});
   }
   var prEl = $('resPromise');
   if(prEl){
