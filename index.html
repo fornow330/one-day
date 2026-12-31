@@ -450,6 +450,11 @@
   .hpc-tip{display:flex;justify-content:space-between;margin:2px 12px 6px;font-size:9.5px;color:#8a857b;letter-spacing:.04em}
   .logmix{margin:4px 12px 8px;font-size:10.5px;color:#a49b8e;letter-spacing:.02em}
   .logmix.off{display:none}
+  /* 「最亏的一手」：复盘里唯一一条带判断的话，所以给了偏红的左边线，一屏里能认出来 */
+  .blunder{margin:2px 12px 8px;padding:6px 9px;font-size:10.5px;line-height:1.6;color:#c9bfae;
+    border-left:2px solid #a4543a;background:rgba(164,84,58,.10)}
+  .blunder.off{display:none}
+  .blunder b{color:#f2ece1;font-weight:500}
   .logmix b{color:#f2ece1;font-weight:500}
   .loglist{list-style:none;margin:0;padding:9px 12px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
   .loglist li{display:flex;align-items:flex-start;gap:5px;min-width:0;font-size:11.5px;line-height:1.5;color:#cfc6b8}
@@ -1180,6 +1185,7 @@
       <div class="hpcurve off" id="hpCurve" role="img" aria-label=""></div>
       <p class="hpc-tip off" id="hpCurveTip"><span>━ BOSS 进度</span><span>┈ 按回合均速</span></p>
       <p class="logmix off" id="logMix"></p>
+      <p class="blunder off" id="resBlunder"></p>
       <ol class="loglist" id="resLog"></ol>
       <p class="loglg">圆点：琥珀＝硬推一下 · 红＝走神 · 灰＝看攻略/想事 · 绿＝恢复；「突发」是这一手被打断后才有的选项；右侧 −N 是这一手对 BOSS 的伤害，加粗的是重击</p>
     </details>
@@ -1344,7 +1350,7 @@ var CRISES = [
 /* 构建号：一个日期 + 当天第几版。目的不是给玩家看，是让「应用市场那份」和「GitHub Pages 的 play.html」
    这两个出口能对账——两边都是从这个文件压出来的，压错了就会对不上。改完代码手动 +1；
    sync_oss.py 会断言三份文件（源码 / index.html / play.html）的构建号一致 */
-var BUILD = '2026-12-31.1';
+var BUILD = '2026-12-31.2';
 
 var DIFFS = {
   // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
@@ -1834,7 +1840,10 @@ function cleanLog(arr){
       kind: (typeof e.kind === 'string' ? e.kind : ''),
       hp: num(e.hp, 0),
       // 白名单清洗很容易漏字段：漏了 c（是不是突发），刷新/续局后结算页的「突发」标记会整片消失
-      c: (e.c ? 1 : 0)
+      c: (e.c ? 1 : 0),
+      // 同理：漏了 de/df，「最亏的一手」在刷新之后就算不出来了（它只靠这两列成本）
+      de: num(e.de, 0),
+      df: num(e.df, 0)
     };
   }
   return out;
@@ -3158,6 +3167,13 @@ function choose(opt){
   S.log[S.round] = {t:(ROUNDS[S.round] || {}).time || '', lb:opt.lb || '', kind:oKind, hp:dHP,
                     c:(VIEW && VIEW.crisis) ? 1 : 0};
   var dE = S.energy - r.before.e, dF = S.focus - r.before.f, dA = S.faith - r.before.fa;
+  // 这一手花了多少力气：结算页「最亏的一手」要用它。**存的是一致方向的正数（花掉为正）**，
+  // 而上面的 dE/dF 是「变化量」（拿到为正），符号相反——这里取反一次，免得下游每处都记一遍。
+  // 休息卡存成负数（回了力气），负成本不参与「亏」的评比，否则「躺了一手」永远拿冠军
+  if(S.log[S.round]){
+    S.log[S.round].de = Math.round(-dE);
+    S.log[S.round].df = Math.round(-dF);
+  }
 
   // 勾掉的张数可能不止一张（同一手里带两个标签），伤害对半分，余数给排在前面的那张：
   // 各记全额的话三张加起来会比 BOSS 掉的血多，反而看不懂
@@ -3846,6 +3862,43 @@ function hitFloat(n, crit){
   }, 760);
 }
 
+/* 「最亏的一手」：复盘里唯一一条带判断的话——哪一手花了力气却没换到血。
+   口径刻意收窄，宁可不说也不乱说：
+   ① 只看进攻类（硬推/走神想事/看攻略想事），休息和社交本来就不打血，点名它们等于骂人休息；
+   ② 成本 = 精力 + 专注（同权），成本 ≤ 0 直接淘汰——回力气的卡不评「亏」；
+   ③ 效率 = 血 / 成本，取效率最低且低于本局进攻手平均的那一手；全都差不多就闭嘴；
+   ④ 进攻手不足 3 手不评：样本太少，最低的那手往往只是运气。
+   返回 null 表示「这局没什么可说的」，调用处据此把整行藏掉。 */
+function worstHand(){
+  var log = Array.isArray(S.log) ? S.log : [], c = [], sumE = 0, i, it, k, cost, hp, eff;
+  for(i=0;i<log.length;i++){
+    it = log[i]; if(!it || !it.lb) continue;
+    k = it.kind || '';
+    if(!(k === 'push' || k === 'know' || k === 'drift')) continue;
+    cost = num(it.de,0) + num(it.df,0);
+    if(!(cost > 0)) continue;
+    hp = Math.max(0, num(it.hp,0));
+    eff = hp / cost;
+    c.push({i:i, t:(it.t||''), lb:it.lb, cost:cost, hp:hp, eff:eff});
+    sumE += eff;
+  }
+  if(c.length < 3) return null;
+  var avg = sumE / c.length, w = c[0];
+  for(i=1;i<c.length;i++) if(c[i].eff < w.eff - 1e-9) w = c[i];
+  if(!(w.eff < avg - 1e-9)) return null;
+  return {t:w.t, lb:w.lb, cost:w.cost, hp:w.hp, eff:w.eff, avg:avg, n:c.length};
+}
+
+function renderBlunder(){
+  var el = $('resBlunder'); if(!el) return;
+  var w = null;
+  try{ w = worstHand(); }catch(e){ w = null; }
+  if(!w){ el.classList.add('off'); el.innerHTML = ''; return; }
+  el.classList.remove('off');
+  el.innerHTML = '最亏的一手：<b>' + esc(w.t) + '「' + esc(w.lb) + '」</b>——花了 ' + w.cost +
+                 ' 点力气，只打掉 ' + w.hp + ' 血；这局进攻手平均每点力气换 ' + w.avg.toFixed(1) + ' 血。';
+}
+
 function renderLog(){
   var box = $('logBox'), ol = $('resLog');
   if(!box || !ol) return;
@@ -3865,11 +3918,12 @@ function renderLog(){
     n++;
   }
   var cnt = $('logN');
-  if(!n){ box.classList.add('off'); ol.innerHTML = ''; if(cnt) cnt.textContent = ''; renderHpCurve(); return; }
+  if(!n){ box.classList.add('off'); ol.innerHTML = ''; if(cnt) cnt.textContent = ''; renderBlunder(); renderHpCurve(); return; }
   box.classList.remove('off');
   ol.innerHTML = html;
   if(cnt) cnt.textContent = ' · ' + n + ' 个回合';
   renderLogMix(log);
+  renderBlunder();
   renderHpCurve();
 }
 /* 一天的 BOSS 进度曲线：横轴是回合，纵轴是累计打掉的血（0–上限）。
