@@ -1157,6 +1157,9 @@
       <!-- 昨天结算时欠下的那几张：今天到底有没有给它位置。以前只在开场页说「还欠 N 张」，
            一整天过去没人再提，两边接不上 -->
       <div class="note" id="resPromiseRow" style="display:none"><span class="k">昨天答应自己的</span><span class="v" id="resPromise">—</span></div>
+      <!-- 同一开局：这一局的盐值与危机骰子被记住，重打一遍是同一套牌。
+           没有重打过就一行暗字提示可以这么做；重打过就报「第几次 / 这次多少 / 之前最好多少」 -->
+      <div class="note" id="resSameRow" style="display:none"><span class="k">同一开局</span><span class="v" id="resSame">—</span></div>
     </div>
     <!-- 三张杠杆今天各打出多少：三张里总有一张是白选的，但结算只写「2 / 3」，
          玩家不知道少的是哪张、值多少。这里按伤害排开，做没做掉一眼可见 -->
@@ -1203,6 +1206,7 @@
     </details>
     <div class="acts">
       <button class="btn" id="againBtn">再过一天（保留早上六个选择）</button>
+      <button class="btn ghost" id="replayBtn">同一起局再打一局</button>
       <button class="btn ghost" id="cardBtn">存成一张成绩卡</button>
       <button class="btn ghost" id="resetBtn">回到开头，重新来过</button>
     </div>
@@ -1362,7 +1366,7 @@ var CRISES = [
 /* 构建号：一个日期 + 当天第几版。目的不是给玩家看，是让「应用市场那份」和「GitHub Pages 的 play.html」
    这两个出口能对账——两边都是从这个文件压出来的，压错了就会对不上。改完代码手动 +1；
    sync_oss.py 会断言三份文件（源码 / index.html / play.html）的构建号一致 */
-var BUILD = '2026-12-31.5';
+var BUILD = '2027-01-01.1';
 
 var DIFFS = {
   // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
@@ -2693,7 +2697,30 @@ var VIEW = null;
 var _noCrashOnce = false;   // 见 renderRound：续局恢复「已选完」状态时，跳过这一次停机结算
 var _noDecayOnce = false;   // 见 renderRound：续局重画同一回合时不再扣一次专注
 
-function startDay(){
+/* 「同一起局再打一局」要复现的是同一套牌，不是同一个分数。
+   牌面只由三样东西决定：六步选了什么（本来就在 S 里）、当天的盐值（决定每个回合的选项顺序）、
+   以及危机回合那三次骰子（crisisMap，存的是「这一回合出第几张卡 / -1 不出」）。
+   所以重打只需要把 salt 与 crisisMap 原样带回来；其余一概照 normal 流程走，
+   RNG、伤害公式、评级一条都不改——同一个选择必须给出同一个结果，否则这个功能就只是噱头 */
+var SAME_KEY = 'one_day_same_v1';
+function sameStat(){
+  try{
+    var o = JSON.parse(localStorage.getItem(SAME_KEY) || 'null');
+    return (o && typeof o === 'object' && isFinite(+o.runs)) ? o : null;
+  }catch(e){ return null; }
+}
+function startDay(again){
+  var same = (again && typeof again === 'object' && isFinite(+again.salt)) ? again : null;
+  if(same){
+    // 先认下这局的设置：难度/六步/杠杆，缺一项就会开出一局「看起来一样，其实换了人」的日子
+    if(DIFFS[same.diff]) S.diff = same.diff;
+    if(same.identity) S.identity = same.identity;
+    if(same.anti)  S.anti  = same.anti;
+    if(same.goal)  S.goal  = same.goal;
+    if(same.boss)  S.boss  = same.boss;
+    if(same.wake === null || (same.wake >= 0 && same.wake < WAKE_OPTS.length)) S.wake = same.wake;
+    if(Array.isArray(same.quests) && same.quests.length) S.quests = same.quests.slice();
+  }
   clearSetup();         // 真开局了，六步草稿已经没有意义
   clearToast();         // 上一天/上一次开局的浮层不许跟到新的一天来
   clearResultSnapshot();   // 新的一天开始了，上一张结算页不再恢复
@@ -2718,6 +2745,9 @@ function startDay(){
   S.promise = undefined;   // 「昨天答应自己的」属于上一局的账，新的一天从「没核过」开始
   S.resultKicker = '';   // 眉标属于上一局，不能带到下一局
   S.resultVs = undefined; // 「和最近比」也一样：undefined 表示「还没算」，空串表示「算过、没有可比的」
+  // 「同一开局」那笔账属于刚结算完的那一局：不清掉的话，重打时 renderSame 会拿旧账直接跳过
+  // 记账，于是明明打了第二遍、那一行还写着「第一次」
+  S.sameInfo = undefined;
 
   if(S.identity){
     var bb = (S.identity && S.identity.bonus) || {};
@@ -2732,7 +2762,16 @@ function startDay(){
   ROUNDS = buildRounds();
   // 当天选项顺序的盐值：不用 Math.random，免得把后面危机回合的骰子挪一位（危机布局保持不变）；
   // 同一天里所有回合都用这个盐值，所以刷新、续局、重渲染拿到的顺序完全一致。下次开新的一天换一个。
-  S.salt = Math.floor(Date.now() % 4294967296);
+  if(same){
+    S.salt = (Math.round(+same.salt) >>> 0);
+    // 危机骰子照抄：只抄数，不共享对象（S 上那份会被后面的回合写）
+    S.crisisMap = {};
+    try{ S.crisisMap = JSON.parse(JSON.stringify(same.crisisMap || {})); }catch(e){ S.crisisMap = {}; }
+    S.sameRun = 1;
+  }else{
+    S.salt = Math.floor(Date.now() % 4294967296);
+    S.sameRun = 0;
+  }
   // 三张杠杆各自打掉多少血：只做展示，不进任何公式。放进 S 才会跟着续局一起存。
   // qDmgOn 是「这一局有账本」的标记：老档没有它，结算页要整块隐藏，而不是写一排 0
   S.qDmg = {}; S.qDmgOn = 1;
@@ -3520,6 +3559,40 @@ function renderScoreParts(R){
   if(sum) sum.textContent = R.score + ' 分' + (num(R.energyPen, 0) > 0 ? ' · 精力罚 −' + R.energyPen : '');
 }
 
+/* 同一开局的账：只在自己跟自己比的时候出现。
+   第一遍（这一局的盐值是新的）只留一句「可以重打」的提示，不报分——没有对照组，报分是空的；
+   重打时把「这次 / 之前最好 / 次数」摆出来，这才是同一条命下真正可比的那个数。
+   记账必须幂等：刷新恢复结算页会再跑一遍 renderResult，S.sameInfo 存在就不再写第二次，
+   否则同一局会被数成两局、最高分也会被自己刷新 */
+function renderSame(R){
+  var row = $('resSameRow'), el = $('resSame');
+  if(!row || !el) return;
+  try{
+    if(typeof S.sameInfo === 'undefined'){
+      var st = sameStat(), key = String(S.salt);
+      var same = (st && String(st.key) === key && isFinite(+st.best)) ? st : null;
+      var runs = same ? (+same.runs || 0) : 0;
+      var best = same ? +same.best : null;
+      S.sameInfo = {runs: runs, best: best, score: R.score};
+      var now = {key: key, runs: runs + 1, best: (same ? Math.max(+same.best, R.score) : R.score)};
+      try{ localStorage.setItem(SAME_KEY, JSON.stringify(now)); }catch(e){}
+    }
+    var I = S.sameInfo;
+    if(!I || !I.runs){          // 这个开局第一次打：只提示可以重打
+      row.style.display = '';
+      el.textContent = '这一局的牌已记住 · 点下面「同一起局再打一局」换个选法再走一遍';
+      return;
+    }
+    var d = R.score - I.best;
+    row.style.display = '';
+    el.textContent = '第 ' + (I.runs + 1) + ' 次 · 这次 ' + R.score + ' 分'
+      + ' · 之前最好 ' + I.best + ' 分' + (d > 0 ? '（这次更高 ' + d + '）' : (d < 0 ? '（差 ' + (-d) + '）' : '（持平）'));
+  }catch(e){
+    // 这一行只是锦上添花，任何异常都不该把结算页弄成空白
+    if(row) row.style.display = 'none';
+  }
+}
+
 function renderResult(){
   // 结算数据只算一次：重复调用不会再把 BOSS 多扣一遍血，也不会重复记账
   if(!S.settled) S.settled = computeResult();
@@ -3541,6 +3614,7 @@ function renderResult(){
   $('sCombo').innerHTML = S.maxCombo + '<small>连</small>';
   $('sFaith').textContent = S.faith;          // 评分里信念占 16%，结算页得看得见
   renderScoreParts(R);
+  renderSame(R);
   // 只把「真正有正收益」的那一步算作最佳；全是走神的一天不该被夸
   // 纵向对照：今天这一局，和你之前那几局（不含今天）的均分比。
   // 只看分数、不比档位——档位还挂着「有没有打空」，跨档位比分数才是同一条尺子。
@@ -4586,10 +4660,29 @@ $('mixCopy').addEventListener('click', function(){
 $('cardBtn').addEventListener('click', function(){
   saveCard();
 });
+/* 「再过一天 / 同一起局再打一局」的防连点锁。
+   这把锁原先记在 S 上——而 S 会被结算快照整份存进 localStorage，刷新后又被恢复回来：
+   performance.now() 一刷新就归零，一份「上一次点击时的时刻」于是变成未来时间，
+   于是刷新结算页后点这两个按钮会有 1 秒到好几分钟的**静默无反应**（玩得越久、锁留下的数越大），
+   正是最难查的那类「点了没反应」。锁只在同一次页面生命里有意义，就别让它跨页活下来 */
+var _againLock = 0;
 $('againBtn').addEventListener('click', function(){
-  if(performance.now() < (S.againLock || 0)) return;   // 双击会白开一局
-  S.againLock = performance.now() + 400;
+  if(performance.now() < _againLock) return;   // 双击会白开一局
+  _againLock = performance.now() + 400;
   startDay();
+});
+$('replayBtn').addEventListener('click', function(){
+  if(performance.now() < _againLock) return;   // 与「再过一天」共用同一把锁：双击会白开一局
+  _againLock = performance.now() + 400;
+  // 只带「牌」：六步与杠杆在 S 里，盐值与危机骰子单独抄一份，防止 startDay 清场时先清掉它们
+  var seed = {
+    salt: S.salt,
+    crisisMap: JSON.parse(JSON.stringify(S.crisisMap || {})),
+    diff: S.diff, wake: S.wake,
+    identity: S.identity, anti: S.anti, goal: S.goal, boss: S.boss,
+    quests: (S.quests || []).slice()
+  };
+  startDay(seed);
 });
 $('resetBtn').addEventListener('click', function(){
   stepIdx = 0; picked = []; leverSel = [];
@@ -4736,6 +4829,11 @@ function tryRestoreResult(){
     S.promise = (typeof n.promise === 'string') ? n.promise : undefined;
     // 盐值、突发记录、危机布局：结算页本身不读，但它们是「这一局的随机骨架」，
     // 留着才谈得上「同一局」；不抄的话刷新后这些全回到初始值
+    // 「醒来第一分钟」与「硬推次数」原先没抄回来：结算页自己不读它们，谁也看不出来，
+    // 但「同一起局再打一局」要靠它们复现——刷新一次再重打，就白丢了那一步的加减与知行计数
+    S.wake = (typeof n.wake === 'number' && n.wake >= 0 && n.wake < WAKE_OPTS.length) ? n.wake : null;
+    S.knowPushes = Math.max(0, num(n.knowPushes, 0));
+    S.crashNext = !!n.crashNext;
     S.salt = Math.round(num(n.salt, 0)) >>> 0;
     S.usedCrisis = [];
     if(Array.isArray(n.usedCrisis)){
@@ -4761,6 +4859,14 @@ function tryRestoreResult(){
     S.log = cleanLog(n.log);
     S.settled = n.settled;
     // 眉标连同算好的结果一起存：不恢复它，重渲染会拿已经含了今天的「最高分」再比一次
+    // 「同一开局」那笔账要在刷新后原样保留：不恢复它，重渲染会把同一局又记一次（runs 1→2），
+    // 「第 2 次」就凭空出现了，而玩家其实只打了一遍
+    S.sameRun = (n.sameRun === 1) ? 1 : 0;
+    S.sameInfo = (n.sameInfo && typeof n.sameInfo === 'object' && isFinite(+n.sameInfo.runs))
+      ? {runs: Math.max(0, Math.round(+n.sameInfo.runs)),
+         best: isFinite(+n.sameInfo.best) ? Math.round(+n.sameInfo.best) : null,
+         score: Math.round(num(n.sameInfo.score, 0))}
+      : undefined;
     S.resultKicker = (typeof n.resultKicker === 'string') ? n.resultKicker : '';
     S.resultVs = (typeof n.resultVs === 'string') ? n.resultVs : '';   // 同行对照那句，恢复时不重算
     S.resultSaved = true;
