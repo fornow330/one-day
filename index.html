@@ -1150,7 +1150,7 @@
     <div class="notes">
       <div class="note"><span class="k">最佳一步</span><span class="v" id="resBest">—</span></div>
       <div class="note"><span class="k">最贵让步</span><span class="v" id="resWorst">—</span></div>
-      <div class="note" id="resVsRow"><span class="k">和最近比</span><span class="v" id="resVs">—</span></div>
+      <div class="note" id="resVsRow"><span class="k">和同难度比</span><span class="v" id="resVs">—</span></div>
       <!-- 基准对照：分数是绝对刻度，没有锚的话「52 分」既可能是打得不错，也可能只是乱点。
            取中位分而不是清空率：清空率在 200 局样本里能在 7%~13% 之间晃，中位分反复就是 37/28 -->
       <div class="note" id="resBaseRow"><span class="k">乱选基准</span><span class="v" id="resBase">—</span></div>
@@ -1179,7 +1179,7 @@
       <summary><span>最近这几局</span><span class="sb" id="weekSum"></span></summary>
       <p class="weektrend" id="weekTrend" style="display:none"></p>
       <ul class="sblist" id="weekList"></ul>
-      <p class="loglg">含今天；上面「和最近比」是跟今天之前的几局比，两个均分本就不该相等。「最容易掉」＝被欠两次以上。</p>
+      <p class="loglg">含今天；上面「和同难度比」是跟今天之前、同一难度的几局比（日常与硬核不是一把尺子），两个均分本就不该相等。「最容易掉」＝被欠两次以上。</p>
     </details>
     <details class="scorebox" id="scoreBox">
       <summary><span>这个分数是怎么算的</span><span class="sb" id="scoreSum"></span></summary>
@@ -1370,7 +1370,7 @@ var CRISES = [
 /* 构建号：一个日期 + 当天第几版。目的不是给玩家看，是让「应用市场那份」和「GitHub Pages 的 play.html」
    这两个出口能对账——两边都是从这个文件压出来的，压错了就会对不上。改完代码手动 +1；
    sync_oss.py 会断言三份文件（源码 / index.html / play.html）的构建号一致 */
-var BUILD = '2027-01-01.2';
+var BUILD = '2027-01-02.1';
 
 var DIFFS = {
   // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
@@ -1910,7 +1910,35 @@ function loadHist(){
    第 8 局之后，第 1 局那个 90 分会悄悄掉出榜单，「最好」跟着往下掉，
    于是一局 46 分也能被宣布成「这是最好的一局」。单独存一个只增不减的最高分。
    老档没有这条时，从历史（第 0 条是今天，要跳过）里捞一次当起点。 */
-function getBestScore(){
+/* 「最好多少分」要按难度分开记：日常与硬核的分数不是一把尺子（日常均分 41、硬核 34，
+   同一套打法在硬核要少 7 分）。混着记的结果是——打过一次日常高分之后，
+   硬核永远不可能「这是最好的一局」，那句鼓励就成了假的。
+   BKEY 保留不动：导出/导入、外部老档都还在用它，读的时候当「迁移来源」。 */
+var BKEY2 = 'one_day_best_diff_v1';
+function bestMap(){
+  try{
+    var o = JSON.parse(localStorage.getItem(BKEY2) || 'null');
+    return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+  }catch(e){ return {}; }
+}
+function getBestScore(diff){
+  var dv = (diff === 'hard') ? 'hard' : ((diff === 'normal') ? 'normal' : '');
+  if(dv){
+    var m = bestMap();
+    if(typeof m[dv] === 'number' && isFinite(m[dv]) && m[dv] >= 0) return m[dv];
+    // 迁移：老档只有跨难度那一个总最高分，它属于哪个难度无从判断——不猜它，
+    // 改从历史里取「同难度最高分」当起点（历史带 d）。历史里没这个难度就是 0，
+    // 于是老玩家第一次进硬核时会看到「这是最好的一局」，这是真的
+    var h = loadHist(), mx = 0;
+    for(var i=0;i<h.length;i++){
+      var r = h[i];
+      if(!r || typeof r.score !== 'number' || !isFinite(r.score)) continue;
+      if(typeof r.d === 'string' && r.d !== dv) continue;   // 老记录没有 d：只当日常的老账认
+      if(typeof r.d !== 'string' && dv !== 'normal') continue;
+      if(r.score > mx) mx = r.score;
+    }
+    return mx;
+  }
   try{
     var v = parseInt(localStorage.getItem(BKEY) || '', 10);
     if(isFinite(v) && v >= 0) return v;
@@ -1925,7 +1953,21 @@ function getBestScore(){
   }catch(e2){}
   return m;
 }
-function setBestScore(v){ try{ localStorage.setItem(BKEY, String(v)); }catch(e){} }
+function setBestScore(v, diff){
+  // 老 key 是「两个难度里的最高分」，只能往上抬：分难度各写各的，写下来的可能是这一难度的低分，
+  // 直接覆盖成低分，导出/老档迁移那一侧就丢了最高分
+  try{
+    var pv = parseInt(localStorage.getItem(BKEY) || '', 10);
+    localStorage.setItem(BKEY, String((isFinite(pv) && pv > v) ? pv : v));
+  }catch(e){}
+  var dv = (diff === 'hard') ? 'hard' : ((diff === 'normal') ? 'normal' : '');
+  if(!dv) return;
+  try{
+    var m = bestMap();
+    var cur = (typeof m[dv] === 'number' && isFinite(m[dv])) ? m[dv] : -1;
+    if(v > cur){ m[dv] = v; localStorage.setItem(BKEY2, JSON.stringify(m)); }
+  }catch(e){}
+}
 function saveHist(rec){
   // st：这一局是哪一天打的（toDateString，只有同一天才相等）；pk：结算时那句明天该做的事的纯文本。
   // 老档没有这两个字段，读的时候一律当「更早的一局」处理，不猜
@@ -3629,9 +3671,15 @@ function renderResult(){
     // 前两局正是他最该对照的基线）。识别「自己」不用序号猜，按内容认：
     // 块在本局写进历史之前跑，正常根本不会有；只有重渲染时才可能撞上自己，按「今天 + 同分」剔除一条
     var hv = loadHist(), nowS = todayStamp(), prevSc = [], droppedSelf = false;
+    // 难度不同，分数不是同一把尺子：硬核开局精力少 5、消耗 ×1.1、伤害门槛也高，
+    // 同一套打法天然低 6~7 分。把两种难度混在一个均分里，换难度玩的人会一直「低 7 分」，
+    // 而且会以为自己退步了。老记录没有 d 的，一律当日常的老账认（它们是那时候唯一的口径）
+    var vsDiff = (S.diff === 'hard') ? 'hard' : 'normal';
     for(var hi=0; hi<hv.length; hi++){
       var hr = hv[hi];
       if(!hr || typeof hr.score !== 'number' || !isFinite(hr.score)) continue;
+      if(typeof hr.d === 'string' && hr.d !== vsDiff) continue;
+      if(typeof hr.d !== 'string' && vsDiff !== 'normal') continue;
       if(!droppedSelf && hr.score === R.score && typeof hr.st === 'string' && hr.st === nowS){
         droppedSelf = true; continue;
       }
@@ -3641,13 +3689,15 @@ function renderResult(){
       var sum = 0;
       for(var si=0; si<prevSc.length; si++) sum += prevSc[si];
       var avg = sum / prevSc.length, dt = R.score - avg;
-      S.resultVs = '最近 ' + prevSc.length + ' 局均分 ' + Math.round(avg) + '，这一局'
+      S.resultVs = '同难度最近 ' + prevSc.length + ' 局均分 ' + Math.round(avg) + '，这一局'
         + (dt >= 2 ? '<b>高 ' + Math.round(dt) + '</b> 分' : (dt <= -2 ? '<b>低 ' + Math.round(-dt) + '</b> 分' : '基本持平'));
     }else S.resultVs = '';      // 第一次玩：这一行整行不显示，别写「最近 0 局」
   }
   var vsEl = $('resVs');
   if(vsEl){
-    if(S.resultVs){ vsEl.innerHTML = S.resultVs; }
+    // 空的时候也要写：这张结算页会被「再打一局」复用，上一局那行对比不清掉，
+    // 就会挂在新一局下面，读起来像是这一局的对比
+    vsEl.innerHTML = S.resultVs || '';
     var vsRow = $('resVsRow'); if(vsRow) vsRow.style.display = S.resultVs ? '' : 'none';
   }
   $('resBest').innerHTML = (S.best && S.best.v > 0 && S.best.t) ? '<b>' + esc(S.best.t) + '</b>' : '今天没有一步是往前推的。';
@@ -3812,7 +3862,7 @@ function renderResult(){
   // 「最好」取的是只增不减的历史最高分（BKEY），不是历史那 7 条里的最大值——
   // 后者会在第 8 局之后把第 1 局掉出去，「最好」反而往下走。
   var prevBest = 0;
-  try{ prevBest = getBestScore(); }catch(e){}
+  try{ prevBest = getBestScore(S.diff); }catch(e){}   // 只有同一难度才谈得上「最好」
   // 这句话只算一次、连字一起存下：刷新恢复结算页时会再渲染一遍，那时最高分里已经含了今天，
   // 同一个分数再比一次就成了「追平最好成绩 25 分」——追平的那个“最好”就是它自己
   if(!S.resultKicker){
@@ -3824,7 +3874,7 @@ function renderResult(){
   // 每次都把「两者取大」写回去，而不是只在今天更好时才写：老档第一次进来时最高分是从历史
   // 兜底捞出来的，那时若今天成绩更差就一个字节也不写，等那天真掉出 7 条历史，最高分就没了。
   // 重渲染（S.resultSaved 已为真）时也幂等：max 不会把最高分写低
-  try{ setBestScore(Math.max(prevBest, R.score)); }catch(e){}
+  try{ setBestScore(Math.max(prevBest, R.score), S.diff); }catch(e){}
   renderHist();
   renderLog();
 }
@@ -4606,6 +4656,18 @@ function bakImport(raw){
     if(h.length) localStorage.setItem(HKEY, JSON.stringify(h));
     if(days > 0) localStorage.setItem(DKEY, String(days));
     if(isFinite(best) && best >= 0) localStorage.setItem(BKEY, String(best));
+    // 分难度的「最好」整份按导入的历史重建：历史被换掉了，旧的那份可能属于另一批记录
+    try{
+      var bm = {}, bkk = (obj.diff === 'hard') ? 'hard' : 'normal';
+      for(var bi = 0; bi < h.length; bi++){
+        var bd = (h[bi].d === 'hard') ? 'hard' : 'normal';
+        if(typeof bm[bd] !== 'number') bm[bd] = 0;
+        if(h[bi].score > bm[bd]) bm[bd] = h[bi].score;
+      }
+      if(typeof bm[bkk] !== 'number') bm[bkk] = 0;
+      if(isFinite(best) && best >= 0 && best > bm[bkk]) bm[bkk] = best;
+      localStorage.setItem(BKEY2, JSON.stringify(bm));
+    }catch(e){}
     if(obj.diff === 'hard' || obj.diff === 'normal'){
       S.diff = obj.diff;
       try{ localStorage.setItem(DIFKEY, obj.diff); }catch(e){}
