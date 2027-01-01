@@ -1200,6 +1200,10 @@
       <div class="hpcurve off" id="hpCurve" role="img" aria-label=""></div>
       <p class="hpc-tip off" id="hpCurveTip"><span>━ BOSS 进度</span><span>┈ 按回合均速</span></p>
       <p class="logmix off" id="logMix"></p>
+      <!-- 结算里有两笔不发生在任何一回合：三杠杆全中的 8%、以及「最后一格 + 知行 ≥70」的收尾。
+           它们算进进度、不算进分数。从前只在「这个分数是怎么算的」里一句带过，
+           而时间线里 15 个 −N 加起来对不上进度，玩家会以为账错了 -->
+      <p class="loglg off" id="logBonus"></p>
       <p class="blunder off" id="resBlunder"></p>
       <ol class="loglist" id="resLog"></ol>
       <p class="loglg">圆点：琥珀＝硬推一下 · 红＝走神 · 灰＝看攻略/想事 · 绿＝恢复；「突发」是这一手被打断后才有的选项；右侧 −N 是这一手对 BOSS 的伤害，加粗的是重击</p>
@@ -1366,7 +1370,7 @@ var CRISES = [
 /* 构建号：一个日期 + 当天第几版。目的不是给玩家看，是让「应用市场那份」和「GitHub Pages 的 play.html」
    这两个出口能对账——两边都是从这个文件压出来的，压错了就会对不上。改完代码手动 +1；
    sync_oss.py 会断言三份文件（源码 / index.html / play.html）的构建号一致 */
-var BUILD = '2027-01-01.1';
+var BUILD = '2027-01-01.2';
 
 var DIFFS = {
   // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
@@ -3383,11 +3387,12 @@ function computeResult(){
   var questDmg = 0;
   if(allQuest && S.bossHP > 0){ questDmg = Math.min(S.bossHP, Math.round(maxHP * 0.08)); S.bossHP -= questDmg; }
   // 临门一脚：剩最后一格 + 三个杠杆全中 + 知行一致，才收得掉
-  var finalBlow = false;
+  var finalBlow = false, blowDmg = 0;
   // 阈值取 floor：Math.round(155*0.1)=16，等于允许 16/155（10.3%）也算「只剩最后一格」，
   // 而界面上写的是 ≤10%。8% 那笔不用改：round(155*.08)=12、round(215*.08)=17 都仍在 8% 以内
   var lastCell = Math.floor(maxHP * 0.10);
   if(S.bossHP > 0 && S.bossHP <= lastCell && allQuest && S.know >= 70){
+    blowDmg = S.bossHP;          // 收掉的那一格：结算要能把「时间线合计」跟进度对上
     S.bossHP = 0; finalBlow = true;
   }
   var progress = Math.round((maxHP - S.bossHP) / maxHP * 100);
@@ -3507,7 +3512,7 @@ function computeResult(){
     {k:'知行一致',    w:'× 0.14', a:S.know,          v:S.know * 0.14}
   ];
   return {grade:grade, title:title, verdict:verdict, score:score, total:total, doneN:doneN,
-          progress:progress, questDmg:questDmg, finalBlow:finalBlow, knowTxt:knowTxt,
+          progress:progress, questDmg:questDmg, finalBlow:finalBlow, blowDmg:blowDmg, knowTxt:knowTxt,
           parts:parts,
           rawSum:progress * 0.50 + S.faith * 0.16 + qPct * 0.15 + Math.min(S.maxCombo, 8) * 0.50 + S.know * 0.14,
           energyPen:energyPen};
@@ -4058,6 +4063,7 @@ function renderLog(){
   ol.innerHTML = html;
   if(cnt) cnt.textContent = ' · ' + n + ' 个回合';
   renderLogMix(log);
+  renderLogBonus();
   renderBlunder();
   renderHpCurve();
 }
@@ -4089,6 +4095,28 @@ function renderLogMix(log){
   if(!parts.length){ el.className = 'logmix off'; el.innerHTML = ''; return; }
   el.className = 'logmix';
   el.innerHTML = '这 ' + n + ' 个回合：' + parts.join(' · ');
+}
+
+/* 那两笔不进任何回合的账：写出来，时间线才和进度对得上。
+   数额全部取自 settled（computeResult 里算好的真值），不在这里重算——
+   两处各算一次，早晚会出现「文字里的数和实际扣血不一样」 */
+function renderLogBonus(){
+  var el = $('logBonus');
+  if(!el) return;
+  var R = S.settled || {};
+  var qd = Math.max(0, Math.round(num(R.questDmg, 0)));
+  var bd = Math.max(0, Math.round(num(R.blowDmg, 0)));
+  if(!qd && !bd){ el.className = 'loglg off'; el.textContent = ''; return; }
+  var arr = Array.isArray(S.log) ? S.log : [], sum = 0, i;
+  for(i=0;i<arr.length;i++) if(arr[i] && isFinite(+arr[i].hp)) sum += +arr[i].hp;   // hp＝这一手打掉的血
+  var parts = [];
+  if(qd) parts.push('三张杠杆全中，额外削 <b>−' + qd + '</b>');
+  if(bd) parts.push('最后只剩一格，知行一致把它直接收掉（<b>−' + bd + '</b> 归零）');
+  el.className = 'loglg';
+  // 只有一笔时句子也得是一笔：原先固定写「两笔都算进进度」，只发生 8% 的那局读起来像漏了一句
+  el.innerHTML = '上面 ' + arr.length + ' 行合计 <b>−' + Math.round(sum) + '</b>，另外还有'
+    + (parts.length > 1 ? '两笔' : '一笔') + '不发生在任何一回合：' + parts.join('；')
+    + (parts.length > 1 ? '。两笔都算进进度，不算进分数。' : '。这笔算进进度，不算进分数。');
 }
 
 function renderHpCurve(log){
