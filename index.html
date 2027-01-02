@@ -1041,7 +1041,9 @@
     <details class="diffmore" id="bakBox">
       <summary>换设备？备份与恢复</summary>
       <div>
-        <p>成绩只存在这个浏览器里，清缓存就没了。<b>导出</b>会把最近 7 局、累计局数、连续天数、历史最高分和上次契约打包成一段文本；在新设备上粘贴到下面，一按就搬过去。</p>
+        <p>成绩只存在这个浏览器里，清缓存就没了。如果这个浏览器根本不让你存（无痕/隐私模式、存储配额满），
+      开局时会提示一次「这台设备存不下进度」，那一局打完结算是能看的，但关掉页面就没了。</p>
+      <p><b>导出</b>会把最近 7 局、累计局数、连续天数、历史最高分和上次契约打包成一段文本；在新设备上粘贴到下面，一按就搬过去。</p>
         <button type="button" class="bakbtn" id="bakOut">导出并复制</button>
         <textarea id="bakIn" class="bakin" rows="2" placeholder="把导出的那段文本粘进来" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
         <button type="button" class="bakbtn" id="bakInBtn">用这段恢复</button>
@@ -1370,7 +1372,7 @@ var CRISES = [
 /* 构建号：一个日期 + 当天第几版。目的不是给玩家看，是让「应用市场那份」和「GitHub Pages 的 play.html」
    这两个出口能对账——两边都是从这个文件压出来的，压错了就会对不上。改完代码手动 +1；
    sync_oss.py 会断言三份文件（源码 / index.html / play.html）的构建号一致 */
-var BUILD = '2027-01-02.1';
+var BUILD = '2027-01-02.2';
 
 var DIFFS = {
   // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
@@ -1959,7 +1961,7 @@ function setBestScore(v, diff){
   try{
     var pv = parseInt(localStorage.getItem(BKEY) || '', 10);
     localStorage.setItem(BKEY, String((isFinite(pv) && pv > v) ? pv : v));
-  }catch(e){}
+  }catch(e){ noteStoreFail(); }
   var dv = (diff === 'hard') ? 'hard' : ((diff === 'normal') ? 'normal' : '');
   if(!dv) return;
   try{
@@ -1968,6 +1970,25 @@ function setBestScore(v, diff){
     if(v > cur){ m[dv] = v; localStorage.setItem(BKEY2, JSON.stringify(m)); }
   }catch(e){}
 }
+/* ===== 存不下的时候得说一声 =====
+   隐私模式、存储配额满、企业策略禁用 storage：所有 setItem 都会抛，而原代码到处 try{}catch(e){}
+   一律吞掉。结果是——页面照常能玩、照常结算、照常显示「累计第 3 局」，
+   但关掉页面这一局就没了，玩家一个字都没被告知。这不是性能问题，是让人白打。
+   做法：探针写一次极小 key；任何一处写入失败也走同一个 noteStoreFail（只提示一次）。 */
+var _noStore = false, _storeWarned = false, PROBE_KEY = 'one_day_probe_v1';
+function storeProbe(){
+  try{
+    localStorage.setItem(PROBE_KEY, '1');
+    localStorage.removeItem(PROBE_KEY);
+    return true;
+  }catch(e){ return false; }
+}
+function noteStoreFail(){
+  _noStore = true;
+  if(_storeWarned) return;      // 15 个回合每回合都会写一次，只许吵一次
+  _storeWarned = true;
+  try{ toast('这台设备存不下进度（隐私模式或存储满了）：关掉页面，今天这一局就没了', 6000, true); }catch(e){}
+}
 function saveHist(rec){
   // st：这一局是哪一天打的（toDateString，只有同一天才相等）；pk：结算时那句明天该做的事的纯文本。
   // 老档没有这两个字段，读的时候一律当「更早的一局」处理，不猜
@@ -1975,7 +1996,7 @@ function saveHist(rec){
   try{
     var h = loadHist(); h.unshift(rec); h = h.slice(0,7);
     localStorage.setItem(HKEY, JSON.stringify(h));
-  }catch(e){}
+  }catch(e){ noteStoreFail(); }
 }
 var RKEY = 'one_day_resume_v1';
 // 结算页的快照：finish() 里会 clearResume()，刷新就只剩开场页——评分、评语、时间线全在内存里
@@ -1984,7 +2005,7 @@ var RESULT_KEY = 'one_day_result_v1';
 function todayStamp(){ return new Date().toDateString(); }
 function clearResultSnapshot(){ try{ localStorage.removeItem(RESULT_KEY); }catch(e){} }
 function saveResultSnapshot(){
-  try{ localStorage.setItem(RESULT_KEY, JSON.stringify({ver:1, day:todayStamp(), s:S})); }catch(e){}
+  try{ localStorage.setItem(RESULT_KEY, JSON.stringify({ver:1, day:todayStamp(), s:S})); }catch(e){ noteStoreFail(); }
 }
 var BKEY = 'one_day_best_v1';   // 历史最高分：历史只留 7 条，靠它才说得上「最好」
 function clearResume(){ try{ localStorage.removeItem(RKEY); }catch(e){} }
@@ -2007,7 +2028,7 @@ function saveResume(){
     h = (rz && rz.innerHTML) ? rz.innerHTML : '';
     if(h.length > 6000) h = '';
   }
-  try{ localStorage.setItem(RKEY, JSON.stringify({ver:1, s:S, v:v, h:h})); }catch(e){}
+  try{ localStorage.setItem(RKEY, JSON.stringify({ver:1, s:S, v:v, h:h})); }catch(e){ noteStoreFail(); }
 }
 /* 当天那张结算页的快照。校验走的是和续局同一套洁癖：任何一块不像样就整份丢掉，
    宁可让玩家回开场页，也不要给他一张写着 undefined 的结算页 */
@@ -2769,6 +2790,8 @@ function startDay(again){
   }
   clearSetup();         // 真开局了，六步草稿已经没有意义
   clearToast();         // 上一天/上一次开局的浮层不许跟到新的一天来
+  // 探针放在 clearToast 之后：先探会被紧接着的清屏吃掉，玩家看不到那一条提示
+  if(!_noStore && !storeProbe()) noteStoreFail();   // 一开局就探：别让人打满 15 回合并到结算才发现白打
   clearResultSnapshot();   // 新的一天开始了，上一张结算页不再恢复
   S.resultSaved = false;
   S.settled = null;
@@ -3868,7 +3891,8 @@ function renderResult(){
   if(!S.resultKicker){
     S.resultKicker = '结算 · 累计第 ' + dayNo + ' 局'
       + (R.score > prevBest ? (prevBest > 0 ? ' · 这是最好的一局' : '')
-        : (R.score === prevBest && prevBest > 0 ? ' · 追平最好成绩 ' + prevBest + ' 分' : ' · 最好 ' + prevBest + ' 分'));
+        : (R.score === prevBest && prevBest > 0 ? ' · 追平最好成绩 ' + prevBest + ' 分' : ' · 最好 ' + prevBest + ' 分'))
+      + (_noStore ? ' · 这次没能存下来' : '');
   }
   $('resKicker').textContent = S.resultKicker;
   // 每次都把「两者取大」写回去，而不是只在今天更好时才写：老档第一次进来时最高分是从历史
