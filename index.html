@@ -1372,7 +1372,7 @@ var CRISES = [
 /* 构建号：一个日期 + 当天第几版。目的不是给玩家看，是让「应用市场那份」和「GitHub Pages 的 play.html」
    这两个出口能对账——两边都是从这个文件压出来的，压错了就会对不上。改完代码手动 +1；
    sync_oss.py 会断言三份文件（源码 / index.html / play.html）的构建号一致 */
-var BUILD = '2027-01-02.2';
+var BUILD = '2027-01-02.3';
 
 var DIFFS = {
   // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
@@ -2158,7 +2158,10 @@ function renderHist(){
   for(var i=0;i<Math.min(h.length,3);i++){
     var r = h[i];
     var sc = Math.round(num(r.score, 0));
-    var dt = esc(r.date || '—') + (r.d === 'hard' ? ' · 硬' : '');
+    // 只有跨年的那条才写年份：当年的历史里多一个「2027/」白占宽度（320 宽那列本来就紧）
+    var curY = new Date().getFullYear();
+    var yr = (typeof r.y === 'number' && isFinite(r.y) && r.y !== curY) ? (r.y + '/') : '';
+    var dt = esc(yr + (r.date || '—')) + (r.d === 'hard' ? ' · 硬' : '');
     html += '<li><span class="g">' + esc(r.grade || '—') + '</span><span class="d">' + dt + '</span>'
          + '<span class="t">' + esc(r.boss || '—') + '</span><span class="s">' + (isFinite(sc) ? sc : '—') + '</span></li>';
   }
@@ -3865,11 +3868,14 @@ function renderResult(){
     dayNo = bumpDays(); S.resultSaved = true; S.lastDayNo = dayNo;
     var now = new Date();
     var date = (now.getMonth()+1) + '/' + now.getDate();
+    // y 单独存：历史只留 7 局，正常都是今年，列表里一个年份也不占；
+    // 但真的跨了年（12/31 打到 1/1、或换了手机搬备份）时，光写「1/2」就分不清是哪一年
+    var dateY = now.getFullYear();
     // uq：今天没做完的杠杆 id，留给明天开场「上次说」点名，也留给明天的结算核对兑现
     var uqToday = [];
     for(var qi2=0; qi2<S.quests.length; qi2++){ var qq = S.quests[qi2]; if(!S.done[qq]) uqToday.push(qq); }
     // bl：这一局最亏的一手，第二天开场要摆出来（昨天的坑）。null 表示没算出来，明天不显示
-    saveHist({date:date, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN,
+    saveHist({date:date, y:dateY, grade:R.grade, score:R.score, boss:(S.boss && S.boss.name) || '—', done:R.doneN,
       know:S.know, d:S.diff, st:todayStamp(), pk:S.pactShort || '', uq:uqToday, od:owedN, ok:hitN,
       bl:blOf({bl:S.blunder})});
   }
@@ -4640,9 +4646,16 @@ function saveCard(){
   }catch(e){ toast('图片没生成出来，再点一次试试'); }
 }
 
+/* 备份里的「什么时候导出的」：原来写 toISOString（UTC），中国用户读到的时间差 8 小时，
+   而且这个字段从来没被读过——等于白占一行字。改成可读的本地时间，并在导入时告诉他这份备份有多旧。 */
+function localStamp(){
+  var d = new Date(), p = function(v){ return (v < 10 ? '0' : '') + v; };
+  return d.getFullYear() + '/' + p(d.getMonth()+1) + '/' + p(d.getDate())
+       + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
 function bakExport(){
   var payload = {
-    t: 'one-day-backup', ver: 1, at: new Date().toISOString(),
+    t: 'one-day-backup', ver: 1, at: localStamp(),
     h: loadHist(), d: getDays(), b: getBestScore(), diff: S.diff
   };
   return JSON.stringify(payload);
@@ -4673,7 +4686,8 @@ function bakImport(raw){
   var days = parseInt(obj.d, 10), best = parseInt(obj.b, 10);
   if(!h.length && !(days > 0)){ bakMsg('这段备份里没有任何一局记录。', 'bad'); return false; }
   // 取消时也要换掉提示：否则上一次「已恢复」那条会留在框里，看着像已经覆盖过了
-  if(!window.confirm('恢复会覆盖这台设备现在的记录（' + loadHist().length + ' 局）。继续？')){
+  var atTxt = (typeof obj.at === 'string' && obj.at) ? ('\n这份备份是 ' + obj.at + ' 导出的。') : '';
+  if(!window.confirm('恢复会覆盖这台设备现在的记录（' + loadHist().length + ' 局）。' + atTxt + '继续？')){
     bakMsg('已取消，这台设备的记录没动。'); return false;
   }
   try{
