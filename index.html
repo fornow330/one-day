@@ -478,6 +478,15 @@
   .loglist li u.cx{display:inline-block;margin-right:5px;padding:0 4px;border-radius:3px;vertical-align:1px;
     font-style:normal;text-decoration:none;font-size:9.5px;line-height:1.5;color:#e8b04b;
     border:1px solid rgba(232,176,75,.45);background:rgba(232,176,75,.08)}
+  /* 点开一行看「这一手的账」：账本来就在 S.log 里（de/df 花掉为正），只是从来没画出来 */
+  .loglist li[role=button]{cursor:pointer;border-radius:4px}
+  .loglist li[role=button]:hover{background:rgba(255,255,255,.035)}
+  .loglist li[role=button]:focus-visible{outline:1px solid rgba(232,176,75,.6);outline-offset:1px}
+  .loglist li.open{background:rgba(255,255,255,.045)}
+  .loglist li.lgd{grid-column:1 / -1;display:block;padding:2px 0 6px 10px;margin:0;
+    font-family:var(--mono);font-size:10.5px;line-height:1.6;color:#a8a094;border-left:1px solid rgba(232,176,75,.35)}
+  .loglist li.lgd b{font-weight:400;color:#e8b04b}
+  .loglist li.lgd .lgdalt{color:#8d8676}
   .loglg{margin:0;padding:0 12px 10px;font-size:10.5px;line-height:1.65;color:#8a857b}
   .acts{display:flex;flex-direction:column;gap:8px}
   .quote{font-family:var(--serif);font-size:12px;color:#8e8578;line-height:1.7;margin:14px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.05)}
@@ -1372,7 +1381,7 @@ var CRISES = [
 /* 构建号：一个日期 + 当天第几版。目的不是给玩家看，是让「应用市场那份」和「GitHub Pages 的 play.html」
    这两个出口能对账——两边都是从这个文件压出来的，压错了就会对不上。改完代码手动 +1；
    sync_oss.py 会断言三份文件（源码 / index.html / play.html）的构建号一致 */
-var BUILD = '2027-01-02.3';
+var BUILD = '2027-01-02.5';
 
 var DIFFS = {
   // baseMed = 乱选（每回合等概率随机）得分中位数，两档各跑 800 局实测，见 .tmp_testlib/balance.py。
@@ -1865,7 +1874,9 @@ function cleanLog(arr){
       c: (e.c ? 1 : 0),
       // 同理：漏了 de/df，「最亏的一手」在刷新之后就算不出来了（它只靠这两列成本）
       de: num(e.de, 0),
-      df: num(e.df, 0)
+      df: num(e.df, 0),
+      // 再同理：漏了 al（当时还能选什么），刷新/续局后详情里的备选整片消失
+      al: (typeof e.al === 'string' ? e.al.slice(0, 140) : '')
     };
   }
   return out;
@@ -3318,8 +3329,18 @@ function choose(opt){
   // 记下这一回合选了什么：结算页的「今天怎么过的」要用（纯展示，不进任何公式）
   if(!Array.isArray(S.log)) S.log = [];
   // 顺手记下这一回合是不是突发：结算页复盘时，玩家要知道「这手被突发逼出来的」
+  // 顺手记下「当时还能选别的什么」：复盘时只看被选中的那一手，会以为那是唯一的路。
+  // 只存短文案（各裁到 14 字），15 个回合合计不到 1KB，不进任何公式
+  var _al = [];
+  if(VIEW && VIEW.opts){
+    for(var _ai=0;_ai<VIEW.opts.length;_ai++){
+      var _o = VIEW.opts[_ai];
+      if(!_o || _o === opt || !_o.lb) continue;
+      _al.push(String(_o.lb).slice(0, 14));
+    }
+  }
   S.log[S.round] = {t:(ROUNDS[S.round] || {}).time || '', lb:opt.lb || '', kind:oKind, hp:dHP,
-                    c:(VIEW && VIEW.crisis) ? 1 : 0};
+                    c:(VIEW && VIEW.crisis) ? 1 : 0, al:_al.join('|')};
   var dE = S.energy - r.before.e, dF = S.focus - r.before.f, dA = S.faith - r.before.fa;
   // 这一手花了多少力气：结算页「最亏的一手」要用它。**存的是一致方向的正数（花掉为正）**，
   // 而上面的 dE/dF 是「变化量」（拿到为正），符号相反——这里取反一次，免得下游每处都记一遍。
@@ -4133,7 +4154,10 @@ function renderLog(){
     var crit = hpd > 0 && hpd >= (S.bossMax || 100) * 0.10;
     // 突发那一手单独标一下：不标的话，复盘时看不出「这手是被人打断才这么选的」
     var cx = it.c ? '<u class="cx">突发</u>' : '';
-    html += '<li' + cls + '><i></i><b>' + esc(it.t || '') + '</b><span>' + cx + esc(it.lb) + '</span>'
+    // 每一行都能点开：时间线只写「−N 血」，看不出这一手还付出了多少力气。
+    // 账本来就在 S.log 里（de/df 是「花掉为正」），这里只是把它翻出来，不重算任何数
+    html += '<li' + cls + ' data-i="' + i + '" tabindex="0" role="button" aria-expanded="false">'
+          + '<i></i><b>' + esc(it.t || '') + '</b><span>' + cx + esc(it.lb) + '</span>'
           + (hpd > 0 ? '<em class="d' + (crit ? ' crit' : '') + '">−' + hpd + '</em>' : '') + '</li>';
     n++;
   }
@@ -4147,6 +4171,66 @@ function renderLog(){
   renderBlunder();
   renderHpCurve();
 }
+/* 时间线每一行的「这一手的账」：精力 / 专注 / BOSS，外加是不是被突发逼出来的。
+   只读 S.log 里已经存下的 de / df / hp / c，不在渲染层重算任何数值——
+   两处各算一次早晚会出现「详情里写的和 HUD 跳的不一样」。
+   一次只展开一行（结算页本来就长，多行展开会把首屏推得没边）。 */
+function logDetailOf(it){
+  var parts = [];
+  function one(lab, v){
+    if(!v) return;                       // 0 不写：这一手没动它，写「−0」比不写更吵
+    var sgn = v > 0 ? '−' : '+';          // de/df 存的「花掉为正」，显示时翻成「−N / +N」
+    parts.push(lab + ' ' + sgn + Math.abs(v));
+  }
+  one('精力', Math.round(num(it.de, 0)));
+  one('专注', Math.round(num(it.df, 0)));
+  var hp = Math.round(num(it.hp, 0));
+  if(hp > 0) parts.push('BOSS −' + hp);
+  var kindTxt = {push:'硬推', drift:'走神', know:'看攻略', rest:'恢复', social:'见人'}[(it.kind || '')] || '';
+  var head = '这一手：' + (parts.length ? parts.join(' · ') : '没动任何数值');
+  var extra = [];
+  if(kindTxt) extra.push(kindTxt);
+  if(it.c) extra.push('被突发打断后才这么选');
+  var alts = (typeof it.al === 'string' && it.al) ? it.al.split('|').filter(function(x){ return x; }) : [];
+  var out = head + (extra.length ? '<br>' + esc(extra.join(' · ')) : '');
+  // 老存档/没记到备选时整行不出现，不写「当时还能：—」这种假话
+  if(alts.length){
+    out += '<br><span class="lgdalt">当时还能：' + esc(alts.join(' / ')) + '</span>';
+  }
+  return out;
+}
+function toggleLogRow(li){
+  var ol = $('resLog'); if(!ol || !li) return;
+  var open = li.classList.contains('open');
+  var prev = ol.querySelector('li.lgd');
+  if(prev) prev.parentNode && prev.parentNode.removeChild(prev);
+  var olds = ol.querySelectorAll('li.open');
+  for(var i=0;i<olds.length;i++){ olds[i].classList.remove('open'); olds[i].setAttribute('aria-expanded','false'); }
+  if(open) return;                        // 点的是已经开着的那一行 → 收起
+  var idx = parseInt(li.getAttribute('data-i'), 10);
+  var it = (Array.isArray(S.log) ? S.log : [])[idx];
+  if(!it) return;
+  li.classList.add('open'); li.setAttribute('aria-expanded','true');
+  var det = document.createElement('li');
+  det.className = 'lgd';
+  det.innerHTML = logDetailOf(it);
+  li.parentNode.insertBefore(det, li.nextSibling);
+}
+$('resLog').addEventListener('click', function(ev){
+  var el = ev.target;
+  while(el && el !== this && el.tagName !== 'LI') el = el.parentNode;   // 点到行内的 <b>/<span> 也算点这一行
+  if(!el || el === this || !el.hasAttribute('data-i')) return;
+  toggleLogRow(el);
+});
+$('resLog').addEventListener('keydown', function(ev){
+  if(ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+  var el = ev.target;
+  if(!el || el.tagName !== 'LI' || !el.hasAttribute('data-i')) return;
+  // 必须挡住冒泡：document 上还有一层全局 Enter/空格（结算页 Enter 是「再过一天」），
+  // 不挡的话「展开这一手」会被它顺手执行成「开新的一天」，玩家看到的是详情一闪就没了
+  ev.preventDefault(); ev.stopPropagation();
+  toggleLogRow(el);
+});
 /* 一天的 BOSS 进度曲线：横轴是回合，纵轴是累计打掉的血（0–上限）。
    虚线是「15 个回合匀速打空」该有的位置，实线落在它下面就是这一段落后了——
    时间线只有一条条 −N，看不出节奏，这条线才看得出「前紧后松」还是「最后才发力」。
